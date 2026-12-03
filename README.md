@@ -23,7 +23,7 @@ cp .env.example .env               # then fill in the three LLM_* values (not ne
 
 ## Run the pipeline
 
-_In progress: currently writes `rejected.csv` and `superseded.csv`. Drafting arrives in phase 5._
+_In progress: currently writes `rejected.csv`, `superseded.csv` and `rule_checks.csv`. Drafting arrives in phase 5._
 
 ```bash
 python -m brasswork --input data --output output            # with a model
