@@ -125,6 +125,7 @@ def test_fallbacks_are_errors_not_scored():
     assert len(summary["scored"]) == 2 and len(summary["fallbacks"]) == 1
     assert summary["extra_calls"] == 2  # the fallback made 3 calls
     assert summary["stability"]["stable_share"] == 0.0  # run 1 and run 2 differ
+    assert summary["stability"]["samples_compared"] == 1
 
 
 def test_report_compares_several_labels(tmp_path):
@@ -172,3 +173,23 @@ def test_model_eval_never_uses_the_cache(tmp_path, monkeypatch):
     (tmp_path / "areas.json").write_text(json.dumps({"as_of": "2026-12-01", "slot_timezone": "Asia/Kolkata", "areas": []}))
     evaluation.main(["--labelled", str(labelled), "--output", str(tmp_path / "out"), "--runs", "2", "--yes"])
     assert len(calls) == 6  # 2 runs x 3 samples: the second run did not reuse anything
+
+
+def test_stability_is_not_measurable_without_two_successful_runs():
+    summary = evaluation.summarise({"meta": meta("model", "llm", 3), "rows": fake_rows(["llm", "offline", "offline"])})
+    assert summary["stability"]["samples_compared"] == 0 and summary["stability"]["stable_share"] is None
+    report = evaluation.render_label("model", summary)
+    assert any("Not measurable" in line for line in report)
+
+
+def test_same_samples_table_scores_offline_on_the_model_samples(tmp_path):
+    runs_dir = tmp_path / "eval_runs"
+    runs_dir.mkdir()
+    offline_rows = fake_rows(["offline"])
+    other = dict(offline_rows[0], sample_id="T2", predicted_tags=[])  # a sample the model never drafted
+    evaluation.save_results(runs_dir / "offline.jsonl", meta("offline", "offline", 1), offline_rows + [other])
+    evaluation.save_results(runs_dir / "model.jsonl", meta("model", "llm", 3), fake_rows(["llm", "offline", "offline"]))
+    report = evaluation.render_report(evaluation.load_all_results(runs_dir))
+    assert "### Same samples only" in report
+    assert "| model | 1 (T1) |" in report  # only T1, not T2
+    assert "not measurable" in report
