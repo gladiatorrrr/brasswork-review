@@ -5,6 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (phase 8: review web app)
+- `python -m brasswork.app --input data --output output`: FastAPI app on 127.0.0.1:8000, server-rendered
+  HTML with plain CSS/JS (no build step, no extra dependencies).
+- List with counts and filters (search, needs review, area, rule issues, decision status, tag); read-only
+  superseded and rejected lists.
+- Detail page with separate sections for the application, rule checks (icon + word + detail), the draft
+  (bannered "DRAFT ... Not a decision.") and the decision form with current decision and history.
+- Decisions in SQLite (`decisions` + append-only `decision_history`, enforced by triggers); server-side
+  validation (known decision, reason required to decline, staff name required).
+- Export `decisions.csv` and `decision_history.csv`.
+- All data HTML-escaped; clear message when pipeline outputs are missing.
+- 17 tests with FastAPI's TestClient, including a script-injection application.
+
 ### Added (phase 7: evaluation)
 - `python -m brasswork.eval`: runs the text drafter (offline or model, same code as the pipeline) on the
   labelled sample and writes `output/eval.md`: tag exact match, micro and per-tag P/R/F1,

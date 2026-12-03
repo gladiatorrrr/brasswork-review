@@ -136,3 +136,15 @@ Entries are added as they happen, newest last.
   Gemini rejects `"minimal"`; tracing the code showed it would wrongly blame JSON mode.
 - **What changed:** if the retry without `response_format` is also rejected, JSON mode is switched
   back on and the error is reported as a bad request. Covered by a test.
+
+### 10. SQLite connections were never closed
+
+- **What it wrote:** the first version of the decisions store used `with sqlite3.connect(...) as conn:`
+  for every read, the common pattern in examples.
+- **What was wrong:** in Python's `sqlite3`, the `with` block only commits or rolls back; it does
+  **not** close the connection. Every page view would have left a connection open until garbage
+  collection.
+- **How it was noticed:** re-reading the store code before writing tests, and checking what
+  `sqlite3.Connection.__exit__` actually does.
+- **What changed:** every read goes through one `_fetch` helper with `try/finally: conn.close()`, and
+  writes close their connection the same way.
