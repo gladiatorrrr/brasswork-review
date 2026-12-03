@@ -170,3 +170,19 @@ Entries are added as they happen, newest last.
   itself, `tokenize` doesn't split f-strings into parts, so the check can't see inside them there;
   it now runs on 3.12+ only (on 3.11 the import itself is the check). CI also had `fail-fast` on,
   so the 3.14 job showed as failed when it had only been cancelled; it is now off.
+
+### 12. The eval report overstated the model
+
+- **What it wrote:** the first eval report computed stability over every sample, and compared the
+  model's scores with offline's scores on all 30 samples.
+- **What was wrong:** the free-tier quota ran out after 12 successful Gemini drafts (78 of 90 fell
+  back). No sample had two successful runs, yet the report said "Fully stable samples: 100%", a
+  number with nothing behind it. And Gemini was scored only on 12 easy samples (none of the hard
+  cases S25–S30), while offline was scored on all 30, so the headline table compared different things.
+- **How it was noticed:** reading the rebuilt report next to the eval log, which showed run 2 had
+  0 successful drafts. 100% stability over 3 runs was impossible.
+- **What changed:** stability only counts samples with two or more successful runs and otherwise says
+  "not measurable"; per-run exact match shows how many drafts each figure rests on; a new
+  "Same samples only" table scores offline on exactly the samples the model was scored on (Gemini 75.0%
+  vs offline 91.7% exact match on those 12). Eval rows now also keep the evidence and summary, so a
+  wrong tag can be traced to the words that caused it.

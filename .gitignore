@@ -1,5 +1,8 @@
-# Secrets: never commit a real key. Only .env.example is committed.
+# Secrets: never commit a real key. Only the *.example files are committed.
 .env
+.env.*
+!.env.example
+!.env.ollama.example
 
 # Python
 __pycache__/
