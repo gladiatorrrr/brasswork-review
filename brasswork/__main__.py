@@ -6,12 +6,13 @@ Steps:
   3. check rules from areas.json           -> rule_checks.csv
   4. draft a note per current application  -> drafts.jsonl
 
-With --offline nothing touches the network and no key is needed.
+With --offline nothing touches the network and no key is needed. Without it, the
+model is used if LLM_BASE_URL, LLM_MODEL and LLM_API_KEY are set (environment
+variables, or a .env file in the folder you run from); otherwise it drafts offline.
 """
 
 import argparse
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -24,14 +25,17 @@ from brasswork.repeats import find_superseded
 from brasswork.rules import check_all, load_rules
 from brasswork.schema import evidence_problems, validate_draft
 
-LLM_SETTINGS = ["LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY"]
-
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m brasswork", description="Brasswork application review pipeline.")
     parser.add_argument("--input", required=True, help="folder with applications.jsonl and areas.json")
     parser.add_argument("--output", required=True, help="folder to write the output files to (created if missing)")
     parser.add_argument("--offline", action="store_true", help="draft without a model: no network, no key")
+    parser.add_argument("--limit", type=int, default=None,
+                        help="draft at most N applications with the model; the rest offline (cheap testing)")
+    parser.add_argument("--only", default="",
+                        help="comma-separated application ids to draft with the model; the rest offline")
+    parser.add_argument("--no-cache", action="store_true", help="ignore cached model replies and call the model again")
     args = parser.parse_args(argv)
 
     started = time.perf_counter()
@@ -53,13 +57,29 @@ def main(argv=None):
     write_csv(output_dir / "rule_checks.csv", ["application_id", "area_id", "check", "result", "detail"], rule_rows)
 
     # 4. Drafts, in the same order as the applications file
-    use_offline = choose_offline(args.offline)
+    drafter = make_llm_drafter(args, rules, output_dir)
+    only_ids = {part.strip() for part in args.only.split(",") if part.strip()}
     rows_by_app = {}
     for row in rule_rows:
         rows_by_app.setdefault(row["application_id"], []).append(row)
 
-    drafts = [draft_one(app, rows_by_app.get(app["application_id"], []), rules) for app in current]
+    drafts = []
+    model_drafts_started = 0
+    for app in current:
+        app_id = app["application_id"]
+        use_model = (
+            drafter is not None
+            and (not only_ids or app_id in only_ids)
+            and (args.limit is None or model_drafts_started < args.limit)
+        )
+        if use_model:
+            model_drafts_started += 1
+        draft = draft_one(app, rows_by_app.get(app_id, []), rules, drafter if use_model else None)
+        if use_model:
+            print(f"  model draft {model_drafts_started}: {app_id} -> {draft['drafted_by']}", file=sys.stderr)
+        drafts.append(draft)
     write_jsonl(output_dir / "drafts.jsonl", drafts)
+    by_llm = sum(1 for d in drafts if d["drafted_by"] == "llm")
 
     seconds = time.perf_counter() - started
     print(f"Lines read:   {len(applications) + len(rejected)}")
@@ -67,35 +87,53 @@ def main(argv=None):
     print(f"Superseded:   {len(superseded)}")
     print(f"Current:      {len(current)}")
     print(f"Rule rows:    {len(rule_rows)} (judged on {rules['as_of']}, slots in {rules['slot_timezone']})")
-    print(f"Drafts:       {len(drafts)} ({'offline' if use_offline else 'model'})")
+    print(f"Drafts:       {len(drafts)} ({by_llm} by the model, {len(drafts) - by_llm} offline)")
     print(f"Time taken:   {seconds:.2f} s")
     print(f"Output in:    {output_dir}")
 
 
-def choose_offline(offline_flag):
-    """Decide how to draft. For now (phase 5) every path drafts offline.
+def make_llm_drafter(args, rules, output_dir):
+    """Return an LLMDrafter, or None to draft offline.
 
-    The language model path arrives in phase 6. Until then, say clearly why we
-    are drafting offline when --offline was not given.
+    With --offline we return None straight away: no .env is read and the
+    llm_drafter module (and so the openai client) is never imported.
     """
-    if offline_flag:
-        return True
-    missing = [name for name in LLM_SETTINGS if not os.environ.get(name)]
+    if args.offline:
+        return None
+
+    from dotenv import find_dotenv, load_dotenv  # only needed for the model path
+    load_dotenv(find_dotenv(usecwd=True))  # real environment variables win over .env
+
+    from brasswork.llm_drafter import LLMDrafter, read_settings
+    settings, missing = read_settings()
     if missing:
         print(f"Note: {', '.join(missing)} not set, so drafting offline. "
               "Pass --offline to draft offline on purpose.", file=sys.stderr)
-    else:
-        print("Note: model drafting is not built yet, so drafting offline.", file=sys.stderr)
-    return True
+        return None
+
+    log_path = output_dir / "llm_calls.jsonl"
+    log_path.unlink(missing_ok=True)  # a fresh log for each run
+    print(f"Drafting with model {settings['model']} at {settings['base_url']}", file=sys.stderr)
+    return LLMDrafter(settings, rules, cache_dir=output_dir / ".cache" / "llm",
+                      use_cache=not args.no_cache, log_path=log_path)
 
 
-def draft_one(app, rule_rows, rules):
-    """Draft one application. Any error becomes a placeholder draft instead of stopping the run."""
+def draft_one(app, rule_rows, rules, drafter=None):
+    """Draft one application, with the model if a drafter is given, else offline.
+
+    Any error becomes a placeholder draft instead of stopping the run.
+    """
     app_id = app["application_id"]
     try:
         inputs = text_inputs(app)
-        text_draft = draft_text(inputs["experience"], inputs["project_idea"], inputs["notes"], inputs["requested_areas"])
-        draft = build_draft(app, rule_rows, rules, text_draft, drafted_by="offline", model="")
+        if drafter is not None:
+            text_draft = drafter.draft_text(inputs, application_id=app_id)
+        else:
+            text_draft = draft_text(inputs["experience"], inputs["project_idea"], inputs["notes"], inputs["requested_areas"])
+
+        drafted_by = text_draft.get("drafted_by", "offline")
+        model = drafter.settings["model"] if drafted_by == "llm" else ""
+        draft = build_draft(app, rule_rows, rules, text_draft, drafted_by=drafted_by, model=model)
 
         problems = validate_draft(draft) + evidence_problems(draft["evidence"], evidence_fields(app))
         if problems:
