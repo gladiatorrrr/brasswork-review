@@ -349,3 +349,20 @@ def test_cli_only_drafts_the_named_ids_with_the_model(tmp_path, monkeypatch):
     target = drafts[5]["application_id"]
     drafts, _ = run_cli_with_fake_model(tmp_path, monkeypatch, ["--only", target])
     assert [d["application_id"] for d in drafts if d["drafted_by"] == "llm"] == [target]
+
+
+def test_error_detail_reads_a_json_list_body():
+    # Gemini sends errors as a JSON list, which the openai library doesn't unpack.
+    from brasswork.llm_drafter import _error_detail
+
+    body = '[{"error": {"code": 503, "message": "This model is currently experiencing high demand.", "status": "UNAVAILABLE"}}]'
+    error = openai.InternalServerError("Error code: 503", response=httpx2.Response(503, text=body, request=REQUEST), body=None)
+    assert _error_detail(error) == "HTTP 503: This model is currently experiencing high demand."
+
+
+def test_failure_reason_includes_the_server_message():
+    body = '{"error": {"message": "Quota exceeded for today."}}'
+    over = openai.RateLimitError("x", response=httpx2.Response(429, text=body, request=REQUEST), body=None)
+    drafter, _, _ = make_drafter([over, over, over])
+    result = drafter.draft_text(INPUTS)
+    assert any("HTTP 429: Quota exceeded for today." in r for r in result["review_reasons"])

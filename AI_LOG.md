@@ -94,3 +94,18 @@ Entries are added as they happen, newest last.
   `max_retries`, `timeout`, `response_format`, `extra_body`, and the exception classes) are all there.
 - **What changed:** the tests build fake errors with `httpx2`, matching the installed library.
   Lesson: check the installed version's real API, especially after a major version jump.
+
+### 7. Model failures were logged without the reason
+
+- **What it wrote:** on a failed call, the drafter logged only the error class and try count,
+  e.g. `InternalServerError after 3 tries`.
+- **What was wrong:** the first real Gemini run failed on all three applications, and the log
+  couldn't say why. The `openai` library's own message was just `Error code: 503`, because
+  Gemini sends its error body as a JSON *list*, which the library doesn't unpack. A wrong prompt,
+  wrong JSON mode or a provider outage would all have looked the same.
+- **How it was noticed:** reading `llm_calls.jsonl` after the run, then making single diagnostic
+  calls and printing the raw response body. It said: "This model is currently experiencing high
+  demand... Please try again later" (HTTP 503), even for a trivial prompt without JSON mode.
+- **What changed:** failures now record `HTTP <status>: <server message>` (read from the body,
+  list or object) in the log, the console note and the draft's review reason. The fallback itself
+  had worked correctly: all three applications got offline drafts flagged for review.
