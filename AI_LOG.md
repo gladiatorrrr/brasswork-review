@@ -38,3 +38,18 @@ Entries are added as they happen, newest last.
 - **What changed:** the line is stripped before parsing. The reason now says
   `at character 351 of 350 (the line ends early: it looks cut off)`, and the loader recovers
   the `application_id` from the broken text when it can, so staff can find it. Both are covered by tests.
+
+### 3. My first identity rule for repeat applicants was too loose
+
+- **What it proposed:** in the first summary, the AI suggested "same person = same
+  normalised email AND same date of birth".
+- **What was wrong with it:** it never looks at the name. Twins sharing a family email have
+  the same email *and* the same date of birth, so they would have been merged, and one
+  child's application would be silently hidden from staff. It also missed people who changed
+  their email but kept their name and date of birth.
+- **How it was noticed:** I reviewed the rule against the shared family email in the data
+  (two Kulkarni children) and asked what happens when the shared-email children are twins.
+- **What changed:** I replaced it with a name-anchored rule: same normalised name AND (same
+  email OR same date of birth OR same phone, last 10 digits), grouped transitively. A shared
+  email or phone with a different name is never merged. Tests cover the family-email and
+  shared-phone cases.

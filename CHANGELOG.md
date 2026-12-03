@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (phase 3: repeat applicants)
+- `brasswork/repeats.py`: finds people who applied more than once and writes earlier
+  submissions to `superseded.csv` (`application_id, replaced_by`).
+  - Same person = same normalised name AND (same normalised email OR same date of birth OR
+    same phone by last 10 digits). A shared email/phone with a different name is not merged.
+  - Groups are transitive (union-find). `replaced_by` is always the latest submission.
+  - Latest = latest `submitted_at` compared as real moments in time (offsets respected). If any
+    timestamp in a group is missing, unparseable or has no offset, or two are tied, the later line wins.
+- Pipeline now writes `superseded.csv` and prints the number of current applications.
+- 17 tests for normalising, grouping and ordering.
+
 ### Added (phase 2: loader)
 - `brasswork/loader.py`: reads `applications.jsonl` line by line and writes unusable lines to
   `rejected.csv` (`line_number, application_id, reason`). Handles broken or truncated JSON,
