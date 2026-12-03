@@ -101,7 +101,36 @@ How a model call behaves:
 
 ## Run the review app
 
-_TODO (phase 8)_
+Run the pipeline first (offline or with a model), then:
+
+```bash
+python -m brasswork.app --input data --output output
+```
+
+It prints the address, by default **http://127.0.0.1:8000/** (this computer only; `--port` and
+`--host` change it). Staff decisions are saved in `output/decisions.db` (SQLite, git-ignored;
+`--db` to choose another file). The app reads the pipeline outputs and `applications.jsonl` and
+never changes them; restart it after rerunning the pipeline.
+
+What staff can do:
+- **Applications list**: current applications with name, requested areas, draft tags, needs-review
+  flag, number of rule issues (fail/unclear, not counting a missing induction) and decision status.
+  Filter by search text (name or id), needs review, area, rule issues, decision status and tag.
+- **Detail page**, in separate sections: (1) the application as submitted, contact details and full
+  free text; (2) the rule checks per area, each with an icon, the word pass/fail/unclear and the
+  detail; (3) the draft in a dashed box under the banner "DRAFT — written by ... Not a decision.";
+  (4) the decision form.
+- **Decide**: book an induction, ask for more information, or decline. Declining needs a reason
+  (checked by the server). The staff name is remembered in the browser. The current decision and
+  the full history (who, when, old → new, reason) are shown. The draft never fills in a decision.
+- **Superseded** and **Rejected** lists (read-only) show what the pipeline set aside and why.
+- **Export**: `decisions.csv` (latest decision per application: `application_id, decision, reason,
+  staff_name, decided_at`) at `/export/decisions.csv`, and the full history at `/export/decision_history.csv`.
+  Decision values are `book_induction`, `more_info`, `decline`.
+
+Safety: all applicant and draft text is HTML-escaped (some applications contain HTML and
+JavaScript); decision history is append-only (database triggers refuse updates and deletes);
+drafts are never stored in the decisions database.
 
 ## Run the evaluation
 
