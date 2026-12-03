@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A 400 error no longer switches off JSON mode for the rest of the run unless removing
+  `response_format` actually fixed it (a bad `LLM_EXTRA_BODY` option also gives a 400).
+
+### Changed
+- Hosted runs use `reasoning_effort: low` via `LLM_EXTRA_BODY` (README explains the speed check).
+
 ### Added (phase 6: model drafter)
 - `brasswork/llm_drafter.py`: drafts the text layer through any OpenAI-compatible chat API, set by
   `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (env vars or `.env`). Optional `LLM_MIN_INTERVAL_SECONDS`,
