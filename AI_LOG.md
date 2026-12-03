@@ -136,3 +136,37 @@ Entries are added as they happen, newest last.
   Gemini rejects `"minimal"`; tracing the code showed it would wrongly blame JSON mode.
 - **What changed:** if the retry without `response_format` is also rejected, JSON mode is switched
   back on and the error is reported as a bad request. Covered by a test.
+
+### 10. SQLite connections were never closed
+
+- **What it wrote:** the first version of the decisions store used `with sqlite3.connect(...) as conn:`
+  for every read, the common pattern in examples.
+- **What was wrong:** in Python's `sqlite3`, the `with` block only commits or rolls back; it does
+  **not** close the connection. Every page view would have left a connection open until garbage
+  collection.
+- **How it was noticed:** re-reading the store code before writing tests, and checking what
+  `sqlite3.Connection.__exit__` actually does.
+- **What changed:** every read goes through one `_fetch` helper with `try/finally: conn.close()`, and
+  writes close their connection the same way.
+
+### 11. Python 3.12-only f-strings slipped in, and my first two checks for them were wrong
+
+- **What it wrote:** a mechanical clean-up changed `<span class=muted>` to `<span class="muted">`
+  everywhere in the app's HTML code. Two of those spans sat inside the `{...}` of double-quoted
+  f-strings.
+- **What was wrong:** Python 3.12+ accepts that (PEP 701), Python 3.11 does not. Local tests ran on
+  3.14 and passed; the project promises 3.11+.
+- **How it was noticed:** the GitHub Actions job on Python 3.11 failed with
+  `SyntaxError: f-string: unterminated string`.
+- **What else went wrong while fixing it:** I wrote a local check so this is caught without CI.
+  `ast.parse(feature_version=(3, 11))` turned out not to catch it at all. My first tokenizer rule
+  was too strict (it flagged `f"""{d["a"]}"""`, which 3.11 allows). My second rule was too loose:
+  it only compared quote characters and missed the actual bug, a `"` inside the *text* of a
+  single-quoted string inside the braces. I only saw that because the second version reported zero
+  problems while CI had just failed on such a line.
+- **What changed:** the rule is now "the outer delimiter may not appear anywhere inside `{...}`",
+  with self-tests for all three cases, run on every `.py` file (`tests/test_python311_compat.py`).
+  The two lines use a named constant instead of inline markup. One more surprise: on Python 3.11
+  itself, `tokenize` doesn't split f-strings into parts, so the check can't see inside them there;
+  it now runs on 3.12+ only (on 3.11 the import itself is the check). CI also had `fail-fast` on,
+  so the 3.14 job showed as failed when it had only been cancelled; it is now off.
