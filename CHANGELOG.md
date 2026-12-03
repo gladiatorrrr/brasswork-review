@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (phase 2: loader)
+- `brasswork/loader.py`: reads `applications.jsonl` line by line and writes unusable lines to
+  `rejected.csv` (`line_number, application_id, reason`). Handles broken or truncated JSON,
+  non-object JSON, blank lines, invalid UTF-8, a byte order mark, missing id/name, no email and
+  no phone, no or malformed requested areas, exact duplicate lines and repeated application ids.
+  All problems of a line are listed together. Never stops on a bad line.
+- `brasswork/text.py`: `clean_text` trims text and removes invisible characters (zero-width spaces etc.).
+- `python -m brasswork --input ... --output ... [--offline]` entry point (loading only, for now).
+- 21 loader tests.
+
+### Setup
+
 ### Added
 - `tzdata` dependency so `zoneinfo` works on Windows.
 - GitHub Actions workflow running the tests on Python 3.11 and 3.14.
