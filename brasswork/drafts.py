@@ -57,13 +57,25 @@ def build_draft(app, rule_rows, rules, text_draft, drafted_by, model):
     review_reasons = text_draft["review_reasons"] + rule_reasons
     tags = text_draft["tags"]
 
+    # A model draft may bring its own checked summary, area suggestions and questions.
+    # Offline drafts (and model drafts missing these parts) use the code versions.
+    if text_draft.get("summary_is_final"):
+        summary = text_draft["summary"]
+    else:
+        summary = make_summary(tags, len(review_reasons))
+    suggestions = text_draft.get("suggested_areas") or suggested_areas(tags, app, rules)
+    questions = questions_for_staff(rule_rows, text_draft["review_reasons"], rules)
+    for question in text_draft.get("model_questions", []):
+        if question not in questions:
+            questions.append(question)
+
     return {
         "application_id": app["application_id"],
         "tags": tags,
-        "summary": make_summary(tags, len(review_reasons)),
-        "suggested_areas": suggested_areas(tags, app, rules),
+        "summary": summary,
+        "suggested_areas": suggestions,
         "evidence": text_draft["evidence"],
-        "questions_for_staff": questions_for_staff(rule_rows, text_draft["review_reasons"], rules),
+        "questions_for_staff": questions,
         "needs_review": bool(review_reasons),
         "review_reasons": review_reasons,
         "drafted_by": drafted_by,
