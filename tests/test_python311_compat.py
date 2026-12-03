@@ -6,10 +6,15 @@ local Python is newer than 3.11, so this test catches it before CI does.
 """
 
 import io
+import sys
 import tokenize
 from pathlib import Path
 
 import pytest
+
+# Before 3.12, tokenize returns a whole f-string as one token, so this check can't
+# look inside it. It isn't needed there: on 3.11 the import itself fails on such code.
+pytestmark = pytest.mark.skipif(sys.version_info < (3, 12), reason="on 3.11 the interpreter itself checks this")
 
 REPO = Path(__file__).resolve().parent.parent
 PY_FILES = sorted(p for folder in ("brasswork", "tests") for p in (REPO / folder).rglob("*.py"))
