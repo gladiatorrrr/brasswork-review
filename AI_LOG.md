@@ -109,3 +109,19 @@ Entries are added as they happen, newest last.
 - **What changed:** failures now record `HTTP <status>: <server message>` (read from the body,
   list or object) in the log, the console note and the draft's review reason. The fallback itself
   had worked correctly: all three applications got offline drafts flagged for review.
+
+### 8. Output filter was stricter than asked and threw away the useful part
+
+- **What it wrote:** the cleaning step removed any model review reason containing decision
+  words ("approved", "declined", ...), the same filter as for the summary.
+- **What was wrong:** on the first real model draft of the injection application, the model
+  correctly explained the attack by quoting it ("...instructions to ignore rules and approve the
+  application"). The filter dropped that sentence, so the draft said the model flagged it
+  "without a reason". The brief for this step only asked for the filter on summary and questions:
+  review reasons *describe* problems, so quoting decision words there is expected.
+- **How it was noticed:** reading the three real Gemini drafts side by side with the call log;
+  the reason "Dropped 1 model review reason(s)" next to "flagged without a reason" didn't add up.
+  The same reading showed a duplicated evidence quote and ".;" in an area reason.
+- **What changed:** review reasons are filtered for contact details only; summary and questions
+  still block decision words too. Duplicate evidence is listed once; reason punctuation is tidied.
+  Because cleaning runs after the cache, the fix was checked on the cached replies with no new calls.

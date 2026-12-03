@@ -26,6 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   cache, call log, `--limit` and `--only`.
 
 ### Changed
+- Model review reasons are filtered for contact details only (they may quote decision words when
+  describing an injection); duplicate evidence is listed once; area reason punctuation tidied.
 - Model failures record the HTTP status and the provider's own error message (Gemini sends errors
   as a JSON list, which the `openai` library reports only as `Error code: 503`).
 - `.env.example` lists the optional variables (commented out, no values).
