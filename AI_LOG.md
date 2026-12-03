@@ -53,3 +53,31 @@ Entries are added as they happen, newest last.
   email OR same date of birth OR same phone, last 10 digits), grouped transitively. A shared
   email or phone with a different name is never merged. Tests cover the family-email and
   shared-phone cases.
+
+### 4. My first edge-case summary missed half the traps in the free text
+
+- **What it said:** the first summary listed the free-text traps it found: two prompt
+  injections, a health mention, Hindi text, emoji-only text and an empty application.
+- **What was actually true:** the profiling script only grepped for a handful of keywords I
+  guessed in advance, so it could only find what I already expected. Listing every *distinct*
+  sentence in `experience` and `project_idea` showed more: a prompt injection asking the AI to
+  copy the applicant's phone number and emergency contact into the summary, HTML/JavaScript in
+  a project idea (`<img onerror=...>`, a `javascript:` link), a criminal-record mention, a
+  request for a reduced fee, `N/A` placeholders, a 50,000-character `LED LED LED...` field, a
+  9,520-character repeated paragraph, and Spanish text in the applications file.
+- **How it was noticed:** while building the offline drafter I printed the distinct phrases to
+  choose general keyword lists, and saw texts that none of the earlier patterns matched.
+- **What changed:** the drafter flags these kinds generally (instruction-like text, HTML markup,
+  personal circumstances, placeholders, long or repetitive text). HTML in the data is noted for
+  the review app, which must show all text escaped. Lesson: look at all distinct values, not
+  only the ones a guessed pattern finds.
+
+### 5. Language check misfired on a repeated word
+
+- **What it wrote:** the first "is this English?" check measured the share of common English
+  words among *all* words.
+- **What was wrong:** the application whose project idea is `LED` repeated thousands of times was
+  flagged "language other than English", because one non-dictionary word swamped the count.
+- **How it was noticed:** reading the list of review reasons per application after the first run.
+- **What changed:** the share is computed over *distinct* words. The spam text is still flagged,
+  correctly, as unusually long; only the Hindi and Spanish applications are now flagged as non-English.

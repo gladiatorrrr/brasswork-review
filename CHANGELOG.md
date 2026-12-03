@@ -5,6 +5,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-03
+The pipeline works end to end in offline mode.
+
+### Added (phase 5: offline drafter and full CLI)
+- `python -m brasswork --input <folder> --output <folder> [--offline]` runs load -> superseded ->
+  rule checks -> drafts and prints a summary (lines, rejected, superseded, current, drafts, time).
+  Without `--offline` it says why it is drafting offline (the model path comes in phase 6).
+  Offline mode never imports the `openai` client and makes no network calls.
+- `brasswork/offline_drafter.py`: text-only drafter. Keyword lists per tag in one dict, whole-word
+  matching, simple negation (refusals like "don't want", and "only want" clauses). Flags for
+  review: empty or placeholder text, possibly non-English, no words, health, legal/financial
+  circumstances, questions for staff, instructions to an AI or fake staff notes, HTML markup,
+  very long or repetitive text. Evidence quotes are slices of the original field.
+- `brasswork/drafts.py`: application layer on top of the text draft: `suggested_areas` (from tags,
+  noting requested/closed), `questions_for_staff` (from rule results), rule-based review reasons
+  prefixed `Rule check:`. One failing application gets a placeholder draft; the run continues.
+- `brasswork/schema.py`: `validate_draft` (exact drafts.jsonl schema) and `evidence_problems`
+  (quotes must be exact copies), both reused by the model path in phase 6.
+- 46 tests for the drafter, the application layer, the schema and the CLI (including a
+  no-network test and a check that `openai` is never imported offline).
+
 ### Added (phase 4: rule checks)
 - `brasswork/rules.py`: checks every current application against `areas.json` and writes
   `rule_checks.csv` (`application_id, area_id, check, result, detail`). Pure code, no model.

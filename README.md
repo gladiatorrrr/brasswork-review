@@ -23,12 +23,42 @@ cp .env.example .env               # then fill in the three LLM_* values (not ne
 
 ## Run the pipeline
 
-_In progress: currently writes `rejected.csv`, `superseded.csv` and `rule_checks.csv`. Drafting arrives in phase 5._
+Run from the repository folder, with the virtual environment active.
+
+### Offline (no model, no network, no key)
 
 ```bash
-python -m brasswork --input data --output output            # with a model
-python -m brasswork --input data --output output --offline  # no network, no key
+python -m brasswork --input data --output output --offline
 ```
+
+`--input` is any folder containing `applications.jsonl` and `areas.json`; `--output` is created
+if it doesn't exist. You should see a summary like:
+
+```
+Lines read:   210
+Rejected:     4
+Superseded:   1
+Current:      205
+Rule rows:    962 (judged on 2026-12-01, slots in Asia/Kolkata)
+Drafts:       205 (offline)
+Time taken:   1.20 s
+Output in:    output
+```
+
+Offline drafts come from keyword rules (`drafted_by: "offline"`, `model: ""`).
+
+### With a model
+
+_Coming in phase 6._ Without `--offline`, the pipeline currently prints a note and drafts offline.
+
+### Output files
+
+| File | Contents |
+|------|----------|
+| `rejected.csv` | `line_number, application_id, reason`: lines that can't be used (line numbers count from 1) |
+| `superseded.csv` | `application_id, replaced_by`: earlier submissions from people who applied again |
+| `rule_checks.csv` | `application_id, area_id, check, result, detail`: `area_open`, `age`, `induction`, `availability` per requested area; `pass` / `fail` / `unclear` |
+| `drafts.jsonl` | one draft note per current application, in the schema from the brief |
 
 ## Run the review app
 
