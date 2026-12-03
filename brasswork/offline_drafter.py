@@ -172,12 +172,12 @@ def _tags_in_sentence(text, start, end):
             continue  # "I don't want to do woodwork": drop tags in this clause
         if only_clause is not None and index != only_clause:
             continue  # "X is my day job, so here I only want Y": drop X
-        for tag, keyword_start, keyword_end in _keyword_matches(clause):
+        for tag, keyword_start, keyword_end in keyword_matches(clause):
             quote = _quote(text, start, end, start + a + keyword_start, start + a + keyword_end)
             yield tag, quote
 
 
-def _keyword_matches(text):
+def keyword_matches(text):
     """Yield (tag, start, end) for every keyword found in `text`."""
     for tag, keywords in TAG_KEYWORDS.items():
         for keyword in keywords:
