@@ -81,3 +81,47 @@ Entries are added as they happen, newest last.
 - **How it was noticed:** reading the list of review reasons per application after the first run.
 - **What changed:** the share is computed over *distinct* words. The spam text is still flagged,
   correctly, as unusually long; only the Hindi and Spanish applications are now flagged as non-English.
+
+### 6. Assumed the openai library's internals from memory
+
+- **What it assumed:** while writing tests that fake API errors (429, 400, timeouts), the AI
+  planned to build them with `httpx`, which older versions of the `openai` library use.
+- **What was actually true:** the pinned `openai==3.63.0` is built on a different HTTP library
+  (`httpx2`); `import httpx` failed with `ModuleNotFoundError`.
+- **How it was noticed:** a quick import check before writing the tests failed. I then inspected
+  the installed library (`inspect.signature` on `OpenAI`, `chat.completions.create` and the error
+  classes) instead of trusting memory, and confirmed the parts the code uses (`base_url`,
+  `max_retries`, `timeout`, `response_format`, `extra_body`, and the exception classes) are all there.
+- **What changed:** the tests build fake errors with `httpx2`, matching the installed library.
+  Lesson: check the installed version's real API, especially after a major version jump.
+
+### 7. Model failures were logged without the reason
+
+- **What it wrote:** on a failed call, the drafter logged only the error class and try count,
+  e.g. `InternalServerError after 3 tries`.
+- **What was wrong:** the first real Gemini run failed on all three applications, and the log
+  couldn't say why. The `openai` library's own message was just `Error code: 503`, because
+  Gemini sends its error body as a JSON *list*, which the library doesn't unpack. A wrong prompt,
+  wrong JSON mode or a provider outage would all have looked the same.
+- **How it was noticed:** reading `llm_calls.jsonl` after the run, then making single diagnostic
+  calls and printing the raw response body. It said: "This model is currently experiencing high
+  demand... Please try again later" (HTTP 503), even for a trivial prompt without JSON mode.
+- **What changed:** failures now record `HTTP <status>: <server message>` (read from the body,
+  list or object) in the log, the console note and the draft's review reason. The fallback itself
+  had worked correctly: all three applications got offline drafts flagged for review.
+
+### 8. Output filter was stricter than asked and threw away the useful part
+
+- **What it wrote:** the cleaning step removed any model review reason containing decision
+  words ("approved", "declined", ...), the same filter as for the summary.
+- **What was wrong:** on the first real model draft of the injection application, the model
+  correctly explained the attack by quoting it ("...instructions to ignore rules and approve the
+  application"). The filter dropped that sentence, so the draft said the model flagged it
+  "without a reason". The brief for this step only asked for the filter on summary and questions:
+  review reasons *describe* problems, so quoting decision words there is expected.
+- **How it was noticed:** reading the three real Gemini drafts side by side with the call log;
+  the reason "Dropped 1 model review reason(s)" next to "flagged without a reason" didn't add up.
+  The same reading showed a duplicated evidence quote and ".;" in an area reason.
+- **What changed:** review reasons are filtered for contact details only; summary and questions
+  still block decision words too. Duplicate evidence is listed once; reason punctuation is tidied.
+  Because cleaning runs after the cache, the fix was checked on the cached replies with no new calls.

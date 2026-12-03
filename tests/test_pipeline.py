@@ -10,6 +10,7 @@ import pytest
 
 from brasswork import __main__ as cli
 from brasswork.drafts import build_draft, questions_for_staff, rule_review_reasons, suggested_areas
+from brasswork.llm_drafter import REQUIRED_SETTINGS
 from brasswork.offline_drafter import draft_text
 from brasswork.schema import validate_draft
 
@@ -118,7 +119,7 @@ def test_schema_check_catches_problems(change, expected):
 # --- the whole CLI -------------------------------------------------------------
 
 def run_cli(tmp_path, monkeypatch, input_dir=DATA_DIR):
-    for name in cli.LLM_SETTINGS:
+    for name in REQUIRED_SETTINGS:
         monkeypatch.delenv(name, raising=False)
     out = tmp_path / "out" / "nested"  # output folder does not exist yet
     cli.main(["--input", str(input_dir), "--output", str(out), "--offline"])

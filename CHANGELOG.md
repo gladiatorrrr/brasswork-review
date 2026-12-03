@@ -5,6 +5,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (phase 6: model drafter)
+- `brasswork/llm_drafter.py`: drafts the text layer through any OpenAI-compatible chat API, set by
+  `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (env vars or `.env`). Optional `LLM_MIN_INTERVAL_SECONDS`,
+  `LLM_TIMEOUT_SECONDS`, `LLM_EXTRA_BODY`.
+  - Sends only experience, project idea, availability notes and requested area ids/names (plus the
+    allowed tags and area list in the system prompt). No personal details, no application id, no
+    rule results. Fields over 2,000 characters are cut and flagged.
+  - Applicant text is wrapped as JSON data; the system prompt says it is untrusted.
+  - temperature 0, JSON mode with automatic fallback if the provider rejects it, retries with
+    exponential backoff and `Retry-After` on 429/5xx/timeouts, one repair attempt for bad JSON,
+    offline fallback with `needs_review: true` when a call fails. A bad key or unknown model
+    disables the model for the rest of the run.
+  - Every reply is checked: allowed tags only, exact-copy evidence, known areas, no contact
+    details or decision words. Offline review flags are always kept (the model can't remove one).
+  - Replies cached on disk by hash of model + prompt version + request; per-call log in `llm_calls.jsonl`.
+- CLI options `--limit N`, `--only ID,ID`, `--no-cache`.
+- 32 tests with a fake client (no network): bad JSON, invented tag, fake quote, contact details,
+  decision words, injection, 429 then success, 3 failures, response_format rejected, truncation,
+  cache, call log, `--limit` and `--only`.
+
+### Changed
+- Model review reasons are filtered for contact details only (they may quote decision words when
+  describing an injection); duplicate evidence is listed once; area reason punctuation tidied.
+- Model failures record the HTTP status and the provider's own error message (Gemini sends errors
+  as a JSON list, which the `openai` library reports only as `Error code: 503`).
+- `.env.example` lists the optional variables (commented out, no values).
+- `build_draft` uses the model's checked summary, area suggestions and questions when present.
+
 ## [0.1.0] - 2026-12-03
 The pipeline works end to end in offline mode.
 
