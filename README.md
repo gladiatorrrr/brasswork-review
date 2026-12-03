@@ -49,7 +49,45 @@ Offline drafts come from keyword rules (`drafted_by: "offline"`, `model: ""`).
 
 ### With a model
 
-_Coming in phase 6._ Without `--offline`, the pipeline currently prints a note and drafts offline.
+The model is reached through any **OpenAI-compatible chat completions API**. Settings come
+only from environment variables, or from a `.env` file in the folder you run from (real
+environment variables win over `.env`):
+
+```bash
+cp .env.example .env     # then fill in the values
+python -m brasswork --input data --output output
+```
+
+| Variable | Required | Meaning |
+|----------|----------|---------|
+| `LLM_BASE_URL` | yes | e.g. `https://generativelanguage.googleapis.com/v1beta/openai/` (Gemini), `http://localhost:11434/v1` (Ollama) |
+| `LLM_MODEL` | yes | model name at that endpoint |
+| `LLM_API_KEY` | yes | API key (any non-empty text for local runtimes that don't check it) |
+| `LLM_MIN_INTERVAL_SECONDS` | no | wait at least this long between calls, for free-tier rate limits |
+| `LLM_TIMEOUT_SECONDS` | no | request timeout in seconds (default 60) |
+| `LLM_EXTRA_BODY` | no | JSON object added to every request for provider-specific options, e.g. `{"reasoning_effort": "low"}`. Nothing provider-specific is sent unless you set this. |
+
+If any required variable is missing, the pipeline says so and drafts offline.
+
+Useful options:
+
+| Option | What it does |
+|--------|--------------|
+| `--limit N` | draft only the first N current applications with the model, the rest offline (cheap testing) |
+| `--only APP-1,APP-2` | draft only these applications with the model, the rest offline |
+| `--no-cache` | ignore cached model replies. Replies are cached in `<output>/.cache/llm/`, keyed by model, prompt version and the exact request, so reruns don't call the model again |
+
+How a model call behaves:
+- One call per application, temperature 0, asking for JSON (`response_format`; if the provider
+  rejects that, the run continues without it).
+- Rate limits, server errors and timeouts are retried up to 3 times with exponential backoff,
+  honouring `Retry-After`. If a call still fails, or the reply isn't usable JSON after one repair
+  attempt, that application gets the offline draft with `needs_review: true` and the reason.
+- A bad key or unknown model stops model use for the rest of the run (no wasted calls).
+- Every reply is checked in code: allowed tags only, evidence quotes must be exact copies,
+  known areas only, no contact details or decision words in the summary or questions. Review
+  flags from the offline rules are always kept: the model can add review reasons, never remove one.
+- Per-application latency and token use go to `<output>/llm_calls.jsonl`.
 
 ### Output files
 
@@ -59,6 +97,7 @@ _Coming in phase 6._ Without `--offline`, the pipeline currently prints a note a
 | `superseded.csv` | `application_id, replaced_by`: earlier submissions from people who applied again |
 | `rule_checks.csv` | `application_id, area_id, check, result, detail`: `area_open`, `age`, `induction`, `availability` per requested area; `pass` / `fail` / `unclear` |
 | `drafts.jsonl` | one draft note per current application, in the schema from the brief |
+| `llm_calls.jsonl` | model runs only: per application latency, tokens, cache hit, errors, the model's own review flag |
 
 ## Run the review app
 

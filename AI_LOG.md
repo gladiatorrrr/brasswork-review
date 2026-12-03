@@ -81,3 +81,16 @@ Entries are added as they happen, newest last.
 - **How it was noticed:** reading the list of review reasons per application after the first run.
 - **What changed:** the share is computed over *distinct* words. The spam text is still flagged,
   correctly, as unusually long; only the Hindi and Spanish applications are now flagged as non-English.
+
+### 6. Assumed the openai library's internals from memory
+
+- **What it assumed:** while writing tests that fake API errors (429, 400, timeouts), the AI
+  planned to build them with `httpx`, which older versions of the `openai` library use.
+- **What was actually true:** the pinned `openai==3.63.0` is built on a different HTTP library
+  (`httpx2`); `import httpx` failed with `ModuleNotFoundError`.
+- **How it was noticed:** a quick import check before writing the tests failed. I then inspected
+  the installed library (`inspect.signature` on `OpenAI`, `chat.completions.create` and the error
+  classes) instead of trusting memory, and confirmed the parts the code uses (`base_url`,
+  `max_retries`, `timeout`, `response_format`, `extra_body`, and the exception classes) are all there.
+- **What changed:** the tests build fake errors with `httpx2`, matching the installed library.
+  Lesson: check the installed version's real API, especially after a major version jump.
