@@ -105,7 +105,29 @@ _TODO (phase 8)_
 
 ## Run the evaluation
 
-_TODO (phase 7)_
+Measures the text drafter against `data/labelled_sample.jsonl` and writes `output/eval.md`.
+Every number in it is computed by the script.
+
+```bash
+python -m brasswork.eval --labelled data/labelled_sample.jsonl --output output --offline   # no key, 1 run
+python -m brasswork.eval --labelled data/labelled_sample.jsonl --output output             # model, 3 runs
+```
+
+| Option | Meaning |
+|--------|---------|
+| `--offline` | evaluate the offline keyword drafter (deterministic, so 1 run by default) |
+| `--runs N` | repeat runs (default 3 with a model). Model runs never use the cache, so run-to-run variation is real |
+| `--limit N` | only the first N samples |
+| `--label NAME` | name for this result set (default `offline` or the model name) |
+| `--yes` | don't ask before making model calls (it prints the call count and estimated time and asks first) |
+| `--report-only` | rebuild `eval.md` from saved results without drafting |
+
+Raw results are saved per label in `output/eval_runs/<label>.jsonl`. `eval.md` is rebuilt from all
+of them, with a comparison table when there is more than one (e.g. offline vs Gemini vs Ollama).
+It reports tag exact match, micro and per-tag precision/recall/F1, `needs_review` accuracy and
+confusion matrix (both the final flag and the model's own flag), failing cases, run-to-run
+stability, latency (mean/median/p95/min/max), retries, fallbacks and tokens. Drafts where the
+model failed and the offline drafter stepped in are counted as errors, not scored as model output.
 
 ## Run the tests
 
