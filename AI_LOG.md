@@ -166,4 +166,7 @@ Entries are added as they happen, newest last.
   problems while CI had just failed on such a line.
 - **What changed:** the rule is now "the outer delimiter may not appear anywhere inside `{...}`",
   with self-tests for all three cases, run on every `.py` file (`tests/test_python311_compat.py`).
-  The two lines use a named constant instead of inline markup.
+  The two lines use a named constant instead of inline markup. One more surprise: on Python 3.11
+  itself, `tokenize` doesn't split f-strings into parts, so the check can't see inside them there;
+  it now runs on 3.12+ only (on 3.11 the import itself is the check). CI also had `fail-fast` on,
+  so the 3.14 job showed as failed when it had only been cancelled; it is now off.

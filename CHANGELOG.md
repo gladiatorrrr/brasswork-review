@@ -17,7 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Export `decisions.csv` and `decision_history.csv`.
 - All data HTML-escaped; clear message when pipeline outputs are missing.
 - 17 tests with FastAPI's TestClient, including a script-injection application.
-- `tests/test_python311_compat.py`: catches f-strings that only Python 3.12+ accepts, on any local Python.
+- `tests/test_python311_compat.py`: catches f-strings that only Python 3.12+ accepts (runs on 3.12+).
+- CI reports every Python version even if one fails (`fail-fast: false`).
 
 ### Added (phase 7: evaluation)
 - `python -m brasswork.eval`: runs the text drafter (offline or model, same code as the pipeline) on the
