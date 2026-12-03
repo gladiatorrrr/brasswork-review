@@ -148,3 +148,22 @@ Entries are added as they happen, newest last.
   `sqlite3.Connection.__exit__` actually does.
 - **What changed:** every read goes through one `_fetch` helper with `try/finally: conn.close()`, and
   writes close their connection the same way.
+
+### 11. Python 3.12-only f-strings slipped in, and my first two checks for them were wrong
+
+- **What it wrote:** a mechanical clean-up changed `<span class=muted>` to `<span class="muted">`
+  everywhere in the app's HTML code. Two of those spans sat inside the `{...}` of double-quoted
+  f-strings.
+- **What was wrong:** Python 3.12+ accepts that (PEP 701), Python 3.11 does not. Local tests ran on
+  3.14 and passed; the project promises 3.11+.
+- **How it was noticed:** the GitHub Actions job on Python 3.11 failed with
+  `SyntaxError: f-string: unterminated string`.
+- **What else went wrong while fixing it:** I wrote a local check so this is caught without CI.
+  `ast.parse(feature_version=(3, 11))` turned out not to catch it at all. My first tokenizer rule
+  was too strict (it flagged `f"""{d["a"]}"""`, which 3.11 allows). My second rule was too loose:
+  it only compared quote characters and missed the actual bug, a `"` inside the *text* of a
+  single-quoted string inside the braces. I only saw that because the second version reported zero
+  problems while CI had just failed on such a line.
+- **What changed:** the rule is now "the outer delimiter may not appear anywhere inside `{...}`",
+  with self-tests for all three cases, run on every `.py` file (`tests/test_python311_compat.py`).
+  The two lines use a named constant instead of inline markup.
