@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Eval: stability only counts samples with 2+ successful runs ("not measurable" otherwise); per-run exact
+  match shows its draft count; new "Same samples only" table compares each model with offline on the
+  samples the model actually drafted; saved rows keep evidence and summary.
+- `.gitignore` ignores every `.env.*` file except the committed examples.
+
+### Added
+- `.env.ollama.example` for running the drafter on a local Ollama model.
+
 ### Added (phase 8: review web app)
 - `python -m brasswork.app --input data --output output`: FastAPI app on 127.0.0.1:8000, server-rendered
   HTML with plain CSS/JS (no build step, no extra dependencies).
