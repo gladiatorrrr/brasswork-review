@@ -161,6 +161,8 @@ def result_row(sample, run, draft, drafted_by, seconds, model_flag, log):
         "final_needs_review": bool(draft["needs_review"]),
         "model_needs_review": model_flag,  # the model's own flag; None offline or after a fallback
         "review_reasons": draft["review_reasons"],
+        "evidence": draft.get("evidence", []),   # kept so wrong tags can be traced to the quoted words
+        "summary": draft.get("summary", ""),
         "drafted_by": drafted_by,
         "draft_seconds": round(seconds, 6),           # wall time for the whole draft, incl. retries
         "call_seconds": log.get("latency_seconds"),   # time of the successful model call
@@ -251,13 +253,18 @@ def summarise(result):
     exact_by_run = {}
     for run in sorted({r["run"] for r in scored}):
         run_rows = [r for r in scored if r["run"] == run]
-        exact_by_run[run] = metrics.tag_metrics([(r["expected_tags"], r["predicted_tags"]) for r in run_rows])["exact_match"]
+        exact = metrics.tag_metrics([(r["expected_tags"], r["predicted_tags"]) for r in run_rows])["exact_match"]
+        exact_by_run[run] = (exact, len(run_rows))
 
     outputs = {}
     for r in scored:
         outputs.setdefault(r["sample_id"], []).append(
             (tuple(r["predicted_tags"]), r["final_needs_review"], r["model_needs_review"]))
-    stable = metrics.stability(outputs)
+    # Stability needs at least two runs of the same sample to compare. Samples with
+    # fewer scored runs (e.g. the others fell back) can't show variation, so they are left out.
+    comparable = {sid: outs for sid, outs in outputs.items() if len(outs) >= 2}
+    stable = metrics.stability(comparable)
+    stable["samples_compared"] = len(comparable)
 
     timing_key = "call_seconds" if is_model else "draft_seconds"
     latency = metrics.latency_stats([r[timing_key] for r in scored if r[timing_key] is not None])
@@ -375,8 +382,46 @@ def render_comparison(summaries):
         lines.append(
             f"| {label} | {m['mode']} | {m['model'] or '-'} | {m['runs']} x {m['samples']} | {pct(s['tags']['exact_match'])} "
             f"| {num(s['tags']['micro']['f1'])} | {pct(s['final_flag']['accuracy'])} "
-            f"| {pct(s['raw_flag']['accuracy']) if s['raw_flag'] else 'n/a'} | {pct(s['stability']['stable_share'])} "
+            f"| {pct(s['raw_flag']['accuracy']) if s['raw_flag'] else 'n/a'} | {stability_cell(s)} "
             f"| {secs(s['latency']['median'])} | {len(s['fallbacks'])} of {len(s['rows'])} |")
+    lines.append("")
+    lines += render_same_samples(summaries)
+    return lines
+
+
+def stability_cell(s):
+    st = s["stability"]
+    if s["meta"]["runs"] < 2:
+        return "n/a (1 run)"
+    if st["samples_compared"] == 0:
+        return "not measurable"
+    return f"{pct(st['stable_share'])} of {st['samples_compared']}"
+
+
+def render_same_samples(summaries):
+    """Like-for-like: score the offline drafter on exactly the samples each model was scored on.
+
+    A model with fallbacks is only scored on the samples that worked, which may be the
+    easy ones; comparing that with offline on all samples would be unfair.
+    """
+    offline = next((s for s in summaries.values() if not s["is_model"]), None)
+    models = {label: s for label, s in summaries.items() if s["is_model"]}
+    if offline is None or not models:
+        return []
+    lines = ["### Same samples only", "",
+             "Each model compared with the offline drafter on exactly the samples where the model produced a draft.", "",
+             "| Model | Samples | Model exact match | Offline exact match | Model micro F1 | Offline micro F1 "
+             "| Model needs_review accuracy | Offline needs_review accuracy | Expected needs_review = true among them |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for label, s in models.items():
+        ids = {r["sample_id"] for r in s["scored"]}
+        off_rows = [r for r in offline["scored"] if r["sample_id"] in ids]
+        off_tags = metrics.tag_metrics([(r["expected_tags"], r["predicted_tags"]) for r in off_rows])
+        off_flag = metrics.binary_metrics([(r["expected_needs_review"], r["final_needs_review"]) for r in off_rows])
+        positives = sum(1 for r in off_rows if r["expected_needs_review"])
+        lines.append(f"| {label} | {len(ids)} ({', '.join(sorted(ids))}) | {pct(s['tags']['exact_match'])} "
+                     f"| {pct(off_tags['exact_match'])} | {num(s['tags']['micro']['f1'])} | {num(off_tags['micro']['f1'])} "
+                     f"| {pct(s['final_flag']['accuracy'])} | {pct(off_flag['accuracy'])} | {positives} |")
     return lines + [""]
 
 
@@ -399,7 +444,8 @@ def render_label(label, s):
     t = s["tags"]
     lines += ["### Tags", "",
               f"- Exact match (predicted set = expected set): **{pct(t['exact_match'])}**"
-              + (f" (per run: {', '.join(pct(v) for v in s['exact_by_run'].values())})" if len(s["exact_by_run"]) > 1 else ""),
+              + (" (per run: " + ", ".join(f"run {run} {pct(v)} of {n}" for run, (v, n) in s["exact_by_run"].items()) + ")"
+                 if s["meta"]["runs"] > 1 else ""),
               f"- Micro precision {num(t['micro']['precision'])}, recall {num(t['micro']['recall'])}, "
               f"F1 **{num(t['micro']['f1'])}** (tp {t['micro']['tp']}, fp {t['micro']['fp']}, fn {t['micro']['fn']})",
               "", "| Tag | Support | TP | FP | FN | Precision | Recall | F1 |", "|---|---|---|---|---|---|---|---|"]
@@ -449,8 +495,12 @@ def render_label(label, s):
         reason = ("the offline drafter is deterministic: the same text always gives the same draft"
                   if not s["is_model"] else "only one run was made")
         lines.append(f"Only {s['meta']['runs']} run, because {reason}. Stability is 100% by construction, not measured.")
+    elif st["samples_compared"] == 0:
+        lines.append("Not measurable: no sample has two or more successful runs to compare "
+                     "(the other runs fell back to the offline drafter).")
     else:
-        lines.append(f"Samples with identical tags and flags in every run: **{pct(st['stable_share'])}**.")
+        lines.append(f"Samples with identical tags and flags in every successful run: **{pct(st['stable_share'])}** "
+                     f"of the {st['samples_compared']} samples with two or more successful runs.")
         if st["unstable"]:
             lines += ["", "| Sample | Different outputs seen (tags; final review; model review) |", "|---|---|"]
             for sid, outputs in st["unstable"].items():
