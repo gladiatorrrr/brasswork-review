@@ -1,0 +1,23 @@
+# Secrets: never commit a real key. Only .env.example is committed.
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Pipeline caches (LLM responses are cached here so reruns don't re-call the API).
+# The output files themselves (output/*.csv, output/*.jsonl, output/eval.md) ARE committed,
+# because the brief asks for our own output files from a run with a model.
+output/.cache/
+
+# Review app database (staff decisions live here, on the reviewer's machine)
+*.db
+*.sqlite3
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
