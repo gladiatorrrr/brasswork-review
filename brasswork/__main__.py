@@ -1,6 +1,6 @@
 """Command line entry point: python -m brasswork --input data --output output [--offline]
 
-The pipeline grows phase by phase. Right now it only loads and validates.
+The pipeline grows phase by phase. Right now it loads, validates and finds repeat applicants.
 """
 
 import argparse
@@ -8,6 +8,7 @@ from pathlib import Path
 
 from brasswork.loader import load_applications
 from brasswork.outputs import write_csv
+from brasswork.repeats import find_superseded
 
 
 def main(argv=None):
@@ -24,7 +25,11 @@ def main(argv=None):
     applications, rejected = load_applications(input_dir / "applications.jsonl")
     write_csv(output_dir / "rejected.csv", ["line_number", "application_id", "reason"], rejected)
 
+    current, superseded = find_superseded(applications)
+    write_csv(output_dir / "superseded.csv", ["application_id", "replaced_by"], superseded)
+
     print(f"Read {len(applications) + len(rejected)} lines: {len(applications)} usable, {len(rejected)} rejected.")
+    print(f"{len(superseded)} earlier submissions superseded; {len(current)} current applications.")
 
 
 if __name__ == "__main__":
