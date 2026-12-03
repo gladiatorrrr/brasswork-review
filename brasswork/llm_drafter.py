@@ -303,22 +303,22 @@ class LLMDrafter:
                     self.use_json_mode = False
                     tries -= 1  # this attempt doesn't count against the retry budget
                     continue
-                raise ModelCallFailed(f"bad request: {_short(error)}")
+                raise ModelCallFailed(f"bad request ({_error_detail(error)})")
             except (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError) as error:
                 # Retrying won't help. Stop using the model for the rest of the run.
-                self.disabled_reason = f"{type(error).__name__}: {_short(error)}"
+                self.disabled_reason = f"{type(error).__name__} ({_error_detail(error)})"
                 print(f"Warning: model disabled for this run ({self.disabled_reason}).", file=sys.stderr)
                 raise ModelCallFailed(self.disabled_reason)
             except (openai.RateLimitError, openai.InternalServerError, openai.APITimeoutError,
                     openai.APIConnectionError) as error:
                 if tries >= MAX_TRIES:
-                    raise ModelCallFailed(f"{type(error).__name__} after {tries} tries")
+                    raise ModelCallFailed(f"{type(error).__name__} after {tries} tries ({_error_detail(error)})")
                 wait = _retry_after_seconds(error) or BASE_BACKOFF_SECONDS * 2 ** (tries - 1)
-                print(f"Note: {type(error).__name__}; retrying in {wait:.0f} s.", file=sys.stderr)
+                print(f"Note: {type(error).__name__} ({_error_detail(error)}); retrying in {wait:.0f} s.", file=sys.stderr)
                 self.sleep(min(wait, MAX_WAIT_SECONDS))
                 continue
             except openai.APIError as error:
-                raise ModelCallFailed(f"{type(error).__name__}: {_short(error)}")
+                raise ModelCallFailed(f"{type(error).__name__} ({_error_detail(error)})")
 
             log["latency_seconds"] = round(time.perf_counter() - started, 3)
             usage = getattr(response, "usage", None)
@@ -507,7 +507,25 @@ def _retry_after_seconds(error):
         return None
 
 
-def _short(error):
-    """A short one-line version of an error message."""
-    text = " ".join(str(error).split())
-    return text[:160]
+def _error_detail(error):
+    """A short "HTTP 503: <server message>" for logs and review reasons.
+
+    The openai library's own message can be just "Error code: 503" when a provider
+    sends its error body as a JSON list (Gemini does), so we read the body ourselves.
+    """
+    status = getattr(error, "status_code", None)
+    message = ""
+    response = getattr(error, "response", None)
+    try:
+        body = json.loads(response.text) if response is not None else None
+        if isinstance(body, list) and body:
+            body = body[0]
+        if isinstance(body, dict):
+            inner = body.get("error", body)
+            message = inner.get("message", "") if isinstance(inner, dict) else str(inner)
+    except (ValueError, AttributeError, TypeError):
+        pass  # no readable body: fall back to the library's message
+    if not message:
+        message = str(error)
+    message = " ".join(message.split())[:160]
+    return f"HTTP {status}: {message}" if status else message
