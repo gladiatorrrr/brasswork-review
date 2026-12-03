@@ -386,3 +386,14 @@ def test_duplicate_evidence_is_listed_once():
 def test_area_reason_punctuation_is_tidy():
     raw = dict(GOOD_REPLY, suggested_areas=[{"area_id": "ELEC", "reason": "Has soldering experience."}])
     assert clean(raw)["suggested_areas"][0]["reason"] == "Has soldering experience; requested by the applicant"
+
+
+def test_a_400_not_caused_by_json_mode_keeps_json_mode_on():
+    # Both tries are rejected, so response_format was not the problem.
+    drafter, client, _ = make_drafter([bad_request(), bad_request(), reply(GOOD_REPLY)])
+    first = drafter.draft_text(INPUTS)
+    assert first["drafted_by"] == "offline"
+    assert any("bad request (HTTP 400" in r for r in first["review_reasons"])
+    assert drafter.use_json_mode is True
+    drafter.draft_text(dict(INPUTS, notes="evenings"))
+    assert "response_format" in client.requests[2]

@@ -125,3 +125,14 @@ Entries are added as they happen, newest last.
 - **What changed:** review reasons are filtered for contact details only; summary and questions
   still block decision words too. Duplicate evidence is listed once; reason punctuation is tidied.
   Because cleaning runs after the cache, the fix was checked on the cached replies with no new calls.
+
+### 9. Every 400 error was blamed on JSON mode
+
+- **What it wrote:** on any HTTP 400 the drafter assumed the provider didn't support
+  `response_format`, switched JSON mode off for the rest of the run, and retried.
+- **What was wrong:** a 400 can have other causes, e.g. an option in `LLM_EXTRA_BODY` the provider
+  doesn't accept. Then JSON mode would be switched off for no reason (and a call wasted).
+- **How it was noticed:** while planning the `reasoning_effort` speed test I asked what happens if
+  Gemini rejects `"minimal"`; tracing the code showed it would wrongly blame JSON mode.
+- **What changed:** if the retry without `response_format` is also rejected, JSON mode is switched
+  back on and the error is reported as a bad request. Covered by a test.
