@@ -115,7 +115,13 @@ pytest
 
 ## Model used
 
-_TODO (phase 6 / 9)_
+- **Hosted:** `gemini-3-flash-preview` through Google's OpenAI-compatible endpoint
+  (`https://generativelanguage.googleapis.com/v1beta/openai/`), free tier. `gemini-3.8-flash`,
+  `gemini-3.7-flash`, `gemini-3.6-flash` and `gemini-3.5-flash` were tried first but returned
+  HTTP 503 "high demand" or timed out on 3 December 2026.
+- **Local (bonus):** _TODO (phase 9)_.
+
+The code is provider-neutral: any OpenAI-compatible endpoint works through the three variables.
 
 ## Repository layout
 
