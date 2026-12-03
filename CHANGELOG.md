@@ -15,9 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m brasswork --input ... --output ... [--offline]` entry point (loading only, for now).
 - 21 loader tests.
 
-### Setup
-
-### Added
+### Added (phase 1: setup)
 - `tzdata` dependency so `zoneinfo` works on Windows.
 - GitHub Actions workflow running the tests on Python 3.11 and 3.14.
 - Project skeleton: `brasswork` package, `tests/` with a smoke test, README skeleton.
