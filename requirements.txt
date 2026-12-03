@@ -1,0 +1,10 @@
+# Pipeline (rule checks and the offline drafter use only the standard library)
+openai>=1.40          # client for any OpenAI-compatible chat completions API
+python-dotenv>=1.0    # reads LLM_* settings from a local .env file
+
+# Review web app
+fastapi>=0.110
+uvicorn>=0.29
+
+# Tests
+pytest>=8.0
