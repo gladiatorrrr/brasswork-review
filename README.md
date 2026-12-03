@@ -10,7 +10,7 @@ reviewer with a language model, and gives staff a small web app where they make 
 
 ## Setup
 
-Needs Python 3.11 or newer.
+Requires **Python 3.11+** (tested on 3.11 and 3.14). No features from Python 3.13 or later are used.
 
 ```bash
 git clone <this repo>
