@@ -14,6 +14,7 @@ from brasswork.app.store import DECISIONS
 
 STATUS_LABELS = {"undecided": "Undecided", "book_induction": "Booked", "more_info": "More info", "decline": "Declined"}
 RESULT_ICONS = {"pass": "✓", "fail": "✗", "unclear": "?"}
+EMPTY = '<span class="muted">-</span>'  # shown for an empty value
 
 
 def esc(value):
@@ -184,7 +185,7 @@ def _application_html(app):
              "availability", "experience", "project_idea", "inductions", "emergency_contact"}
     rows += [(key, _plain(value)) for key, value in app.items() if key not in known]  # anything unexpected
 
-    table = "".join(f"<tr><th>{esc(label)}</th><td>{esc(value) if value not in (None, '') else '<span class="muted">-</span>'}</td></tr>"
+    table = "".join(f"<tr><th>{esc(label)}</th><td>{esc(value) if value not in (None, '') else EMPTY}</td></tr>"
                     for label, value in rows)
     return f"""<table class="fields">{table}</table>
 <h3>Experience</h3>
@@ -306,7 +307,7 @@ def rejected_page(rows):
     if not rows:
         table = "<p>No rejected lines.</p>"
     else:
-        lines = "".join(f"<tr><td>{esc(r['line_number'])}</td><td>{esc(r['application_id']) or '<span class="muted">-</span>'}</td>"
+        lines = "".join(f"<tr><td>{esc(r['line_number'])}</td><td>{esc(r['application_id']) or EMPTY}</td>"
                         f"<td>{esc(r['reason'])}</td></tr>" for r in rows)
         table = ("<table class=\"list\"><thead><tr><th>Line</th><th>Application id</th><th>Why it couldn't be used</th></tr></thead>"
                  f"<tbody>{lines}</tbody></table>")
