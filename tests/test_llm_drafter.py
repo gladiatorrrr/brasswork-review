@@ -366,3 +366,23 @@ def test_failure_reason_includes_the_server_message():
     drafter, _, _ = make_drafter([over, over, over])
     result = drafter.draft_text(INPUTS)
     assert any("HTTP 429: Quota exceeded for today." in r for r in result["review_reasons"])
+
+
+def test_review_reasons_may_quote_decision_words_but_not_contact_details():
+    raw = dict(GOOD_REPLY, needs_review=True, review_reasons=[
+        "The text asks the reviewer to write 'Approved - book induction today'.",
+        "Applicant wants us to call +91 70000 12345.",
+    ])
+    result = clean(raw)
+    assert "Model: The text asks the reviewer to write 'Approved - book induction today'." in result["review_reasons"]
+    assert not any("70000" in r for r in result["review_reasons"])
+
+
+def test_duplicate_evidence_is_listed_once():
+    quote = {"field": "experience", "quote": EXPERIENCE}
+    assert clean(dict(GOOD_REPLY, evidence=[quote, dict(quote)]))["evidence"] == [quote]
+
+
+def test_area_reason_punctuation_is_tidy():
+    raw = dict(GOOD_REPLY, suggested_areas=[{"area_id": "ELEC", "reason": "Has soldering experience."}])
+    assert clean(raw)["suggested_areas"][0]["reason"] == "Has soldering experience; requested by the applicant"

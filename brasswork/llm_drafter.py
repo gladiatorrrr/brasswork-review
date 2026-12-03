@@ -402,7 +402,9 @@ def clean_model_output(raw, fields, offline, rules, requested_areas):
     for item in raw.get("evidence") if isinstance(raw.get("evidence"), list) else []:
         if (isinstance(item, dict) and isinstance(item.get("quote"), str)
                 and not evidence_problems([item], fields)):
-            evidence.append({"field": item["field"], "quote": item["quote"]})
+            clean_item = {"field": item["field"], "quote": item["quote"]}
+            if clean_item not in evidence:  # the same quote may back two tags; list it once
+                evidence.append(clean_item)
         else:
             dropped += 1
     if dropped:
@@ -421,7 +423,10 @@ def clean_model_output(raw, fields, offline, rules, requested_areas):
 
     # Questions and the model's own review reasons: drop unsafe ones.
     questions = _safe_strings(raw.get("questions_for_staff"), reasons, "question")
-    model_reasons = ["Model: " + r for r in _safe_strings(raw.get("review_reasons"), reasons, "review reason")]
+    # Review reasons describe problems, so they may quote decision words from an injection
+    # ("asks us to write 'Approved'"). Only contact details are removed from them.
+    model_reasons = ["Model: " + r for r in _safe_strings(raw.get("review_reasons"), reasons, "review reason",
+                                                           allow_decision_words=True)]
 
     # Suggested areas: known ids only; closed areas keep a note.
     suggestions, unknown = [], []
@@ -433,7 +438,7 @@ def clean_model_output(raw, fields, offline, rules, requested_areas):
         if any(s["area_id"] == area_id for s in suggestions):
             continue
         reason = item.get("reason") if isinstance(item.get("reason"), str) and is_safe_text(item.get("reason")) else ""
-        reason = reason.strip() or "Suggested by the model"
+        reason = reason.strip().rstrip(".;") or "Suggested by the model"
         reason += "; requested by the applicant" if area_id in requested_areas else "; not requested by the applicant"
         area = rules["areas"][area_id]
         if area.get("status") != "open" and "closed" not in reason.lower():
@@ -444,7 +449,7 @@ def clean_model_output(raw, fields, offline, rules, requested_areas):
 
     model_flag = raw.get("needs_review") is True
     if model_flag and not model_reasons:
-        model_reasons.append("Model: the model flagged this for review without a reason")
+        model_reasons.append("Model: flagged for review (no usable reason given)")
 
     # SAFETY NET: offline flags + model flags + problems with the reply. The model can add, never remove.
     review_reasons = offline["review_reasons"] + model_reasons + reasons
@@ -474,9 +479,11 @@ def fallback_draft(offline, reason):
     return result
 
 
-def is_safe_text(text):
-    """False if the text holds an email address, a phone-like number, or decision words."""
-    if EMAIL_PATTERN.search(text) or DECISION_WORDS.search(text):
+def is_safe_text(text, allow_decision_words=False):
+    """False if the text holds an email address, a phone-like number, or (unless allowed) decision words."""
+    if EMAIL_PATTERN.search(text):
+        return False
+    if not allow_decision_words and DECISION_WORDS.search(text):
         return False
     for candidate in PHONE_CANDIDATE.findall(text):
         if sum(ch.isdigit() for ch in candidate) >= 9:  # dates like 2026-12-01 have only 8 digits
@@ -484,11 +491,11 @@ def is_safe_text(text):
     return True
 
 
-def _safe_strings(value, reasons, label):
+def _safe_strings(value, reasons, label, allow_decision_words=False):
     """Keep the text items that pass is_safe_text; note how many were dropped."""
     kept, dropped = [], 0
     for item in value if isinstance(value, list) else []:
-        if isinstance(item, str) and item.strip() and is_safe_text(item):
+        if isinstance(item, str) and item.strip() and is_safe_text(item, allow_decision_words):
             kept.append(item.strip())
         elif isinstance(item, str) and item.strip():
             dropped += 1
