@@ -121,6 +121,12 @@ pytest
   HTTP 503 "high demand" or timed out on 3 December 2026.
 - **Local (bonus):** _TODO (phase 9)_.
 
+Settings used for the hosted runs: `LLM_EXTRA_BODY={"reasoning_effort":"low"}` and
+`LLM_MIN_INTERVAL_SECONDS=5`. In a 4-call check, `low` and `minimal` drafts took 6.5–9 s versus
+about 32–35 s without the setting (measured during a busy period, so partly server load), with the
+same tags, review flags and summary content. Leave `LLM_EXTRA_BODY` unset for providers that don't
+support `reasoning_effort`.
+
 The code is provider-neutral: any OpenAI-compatible endpoint works through the three variables.
 
 ## Repository layout
