@@ -283,6 +283,7 @@ class LLMDrafter:
                                         timeout=self.settings["timeout"], max_retries=0)
 
         tries = 0
+        json_mode_just_dropped = False  # True right after we retried without response_format
         while True:
             self._respect_min_interval()
             request = {"model": self.settings["model"], "messages": messages, "temperature": 0}
@@ -298,11 +299,16 @@ class LLMDrafter:
                 response = self.client.chat.completions.create(**request)
             except openai.BadRequestError as error:
                 if self.use_json_mode:
-                    # Some providers don't support response_format. Drop it for the rest of the run.
-                    print("Note: the provider rejected response_format; asking for JSON in the prompt only.", file=sys.stderr)
+                    # Some providers don't support response_format. Try once without it.
+                    print("Note: bad request; retrying without response_format.", file=sys.stderr)
                     self.use_json_mode = False
+                    json_mode_just_dropped = True
                     tries -= 1  # this attempt doesn't count against the retry budget
                     continue
+                if json_mode_just_dropped:
+                    # Still rejected without response_format, so that wasn't the cause
+                    # (e.g. a bad LLM_EXTRA_BODY option). Keep JSON mode for later calls.
+                    self.use_json_mode = True
                 raise ModelCallFailed(f"bad request ({_error_detail(error)})")
             except (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError) as error:
                 # Retrying won't help. Stop using the model for the rest of the run.
