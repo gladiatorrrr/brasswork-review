@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (phase 7: evaluation)
+- `python -m brasswork.eval`: runs the text drafter (offline or model, same code as the pipeline) on the
+  labelled sample and writes `output/eval.md`: tag exact match, micro and per-tag P/R/F1,
+  `needs_review` accuracy and confusion matrix for the final flag and the model's own flag, failing
+  cases, run-to-run stability, latency, retries, fallbacks (counted as errors) and tokens.
+- Raw per-sample, per-run results saved to `output/eval_runs/<label>.jsonl`; `eval.md` compares every
+  saved label side by side. `--report-only` rebuilds the report without drafting.
+- Model evals bypass the cache, print the call count and estimated time, and ask before starting (`--yes` to skip).
+- Automatic notes on labels that look inconsistent with similar samples (scores still use the labels as given).
+- `brasswork/metrics.py` with tests on small hand-made inputs.
+
 ### Fixed
 - A 400 error no longer switches off JSON mode for the rest of the run unless removing
   `response_format` actually fixed it (a bad `LLM_EXTRA_BODY` option also gives a 400).
