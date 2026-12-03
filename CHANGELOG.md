@@ -5,6 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (phase 4: rule checks)
+- `brasswork/rules.py`: checks every current application against `areas.json` and writes
+  `rule_checks.csv` (`application_id, area_id, check, result, detail`). Pure code, no model.
+  `as_of` and `slot_timezone` are read from `areas.json`.
+  - `area_open`: unknown or closed areas fail and get no other rows.
+  - `age`: age on `as_of` from date of birth; missing/invalid/future DOB or a disagreeing
+    `stated_age` is `unclear`; under `min_age` fails; under `guardian_below` needs a guardian with a name.
+  - `induction`: valid until the same calendar day one year later (that day is expired;
+    29 Feb expires on 28 Feb). Future or unparseable dates are `unclear`.
+  - `availability`: windows and slots become real datetimes in the week containing `as_of`
+    (zoneinfo, so DST is right), windows ending at 00:00 or before their start cross midnight,
+    neighbouring weeks are compared too, and 60+ minutes of overlap passes. Missing/invalid
+    time zone, no windows or unreadable windows are `unclear`. The detail names the best overlap.
+- 43 rule tests.
+
 ### Added (phase 3: repeat applicants)
 - `brasswork/repeats.py`: finds people who applied more than once and writes earlier
   submissions to `superseded.csv` (`application_id, replaced_by`).
