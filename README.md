@@ -112,25 +112,44 @@ It prints the address, by default **http://127.0.0.1:8000/** (this computer only
 `--db` to choose another file). The app reads the pipeline outputs and `applications.jsonl` and
 never changes them; restart it after rerunning the pipeline.
 
-What staff can do:
-- **Applications list**: current applications with name, requested areas, draft tags, needs-review
-  flag, number of rule issues (fail/unclear, not counting a missing induction) and decision status.
-  Filter by search text (name or id), needs review, area, rule issues, decision status and tag.
-- **Detail page**, in separate sections: (1) the application as submitted, contact details and full
-  free text; (2) the rule checks per area, each with an icon, the word pass/fail/unclear and the
-  detail; (3) the draft in a dashed box under the banner "DRAFT — written by ... Not a decision.";
-  (4) the decision form.
-- **Decide**: book an induction, ask for more information, or decline. Declining needs a reason
-  (checked by the server). The staff name is remembered in the browser. The current decision and
-  the full history (who, when, old → new, reason) are shown. The draft never fills in a decision.
-- **Superseded** and **Rejected** lists (read-only) show what the pipeline set aside and why.
-- **Export**: `decisions.csv` (latest decision per application: `application_id, decision, reason,
-  staff_name, decided_at`) at `/export/decisions.csv`, and the full history at `/export/decision_history.csv`.
-  Decision values are `book_induction`, `more_info`, `decline`.
+The page is a React app. Its built files are committed in `brasswork/app/static/dist/`, so
+running the app needs **only Python**. Node is needed only to change the frontend (see below).
 
-Safety: all applicant and draft text is HTML-escaped (some applications contain HTML and
-JavaScript); decision history is append-only (database triggers refuse updates and deletes);
-drafts are never stored in the decisions database.
+What staff can do:
+- **Applications list**: four overview cards (current, not decided yet, draft says "read the
+  original", decided) that work as quick filters; a search box (name or id) and filters for area,
+  rule checks, the draft's review flag, decision and channel. Filtering is done by the server.
+  Each row shows the applicant, requested areas, an overall rule result with pass/fail/unclear
+  counts (not counting a missing induction: booking one is the point), the draft's tags and
+  review flag, and the decision.
+- **Detail page**: the application (free text and all other fields), the rule checks per area,
+  the AI draft in a dashed amber box labelled "AI DRAFT · A suggestion only, not a decision",
+  and the decision form. Previous / Next go through the filtered list.
+- **Decide**: book an induction, ask for more information, or decline. Declining needs a reason
+  (checked by the server). An optional note for other staff. The staff name is remembered in the
+  browser. Changing a decision adds an entry to the history timeline; nothing is ever edited.
+- **Rejected & superseded**: read-only lists of what the pipeline set aside and why.
+- **Export**: the button in the top bar downloads `decisions.csv` (latest decision per
+  application: `application_id, decision, reason, note, staff_name, decided_at`). The full
+  history is at `/export/decision_history.csv`. Decision values are `book_induction`,
+  `more_info`, `decline`.
+
+Safety: the API sends applicant and draft text as JSON data, and React shows it as text (the
+frontend never uses `dangerouslySetInnerHTML` or `innerHTML`; a test checks this). Some
+applications contain HTML and JavaScript; they are shown, never run. Decision history is
+append-only (database triggers refuse updates and deletes), and drafts are never stored in the
+decisions database.
+
+### Changing the frontend
+
+Source is in `frontend/src/` (React 19, built with Vite). Needs Node 20+.
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173, reloads on save; start the Python app on :8000 too
+npm run build    # writes brasswork/app/static/dist/ (commit it)
+```
 
 ## Run the evaluation
 
@@ -186,6 +205,7 @@ The code is provider-neutral: any OpenAI-compatible endpoint works through the t
 data/        the files we were sent (read-only, never edited)
 brasswork/   the pipeline package
 tests/       pytest tests
+frontend/    React source for the review app (built into brasswork/app/static/dist/)
 output/      pipeline output from a run with a model
 ```
 
