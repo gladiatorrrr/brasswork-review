@@ -6,7 +6,7 @@ Take-home task for the CMTPL AI and Data Science Internship 2027.
 the makerspace rules (in plain Python, not with the model), drafts a short note for the
 reviewer with a language model, and gives staff a small web app where they make the decision.
 
-> Status: work in progress. Sections marked _TODO_ are filled in as each phase lands.
+**Screen recording** of the review app in use (under 3 minutes): _LINK_TO_RECORDING_
 
 ## Setup
 
@@ -97,7 +97,7 @@ How a model call behaves:
 | `superseded.csv` | `application_id, replaced_by`: earlier submissions from people who applied again |
 | `rule_checks.csv` | `application_id, area_id, check, result, detail`: `area_open`, `age`, `induction`, `availability` per requested area; `pass` / `fail` / `unclear` |
 | `drafts.jsonl` | one draft note per current application, in the schema from the brief |
-| `llm_calls.jsonl` | model runs only: per application latency, tokens, cache hit, errors, the model's own review flag |
+| `llm_calls.jsonl` | model runs only: per application latency, tokens, cache hit, errors, the model's own review flag. The committed file is from a rerun, so most rows are cache hits; real call times are in `eval.md` |
 
 ## Run the review app
 
@@ -194,7 +194,8 @@ pytest
   `LLM_EXTRA_BODY={"reasoning_effort":"low"}` and `LLM_MIN_INTERVAL_SECONDS=5`. Only one model is
   used per run; switching means changing the three `LLM_*` values. Its free daily quota ran out
   after about 12–30 drafts on each try, so it is not the main model.
-- **Local (bonus):** _TODO_.
+- **Local (bonus):** not done. The code works with a local runtime such as Ollama through the
+  same three variables (see `.env.ollama.example`), but no local model was run or evaluated.
 
 Free-tier limits seen: Groq allows a limited number of output tokens per minute (runs slow down
 and retry; nothing is lost) and 200,000 tokens per day (one full run of 205 applications plus one
