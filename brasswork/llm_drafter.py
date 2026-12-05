@@ -50,7 +50,7 @@ from brasswork.offline_drafter import draft_text as offline_draft_text
 from brasswork.offline_drafter import make_summary
 from brasswork.schema import ALLOWED_TAGS, EVIDENCE_FIELDS, evidence_problems
 
-PROMPT_VERSION = "v1"  # change this when the prompt changes, so old cache entries are not reused
+PROMPT_VERSION = "v2"  # change this when the prompt changes, so old cache entries are not reused
 MAX_FIELD_CHARS = 2000
 MAX_TRIES = 3          # per call, for rate limits, server errors and timeouts
 BASE_BACKOFF_SECONDS = 2
@@ -136,7 +136,12 @@ Work areas:
 {chr(10).join(area_lines)}
 
 Fill in:
-- tags: skills or interests from the allowed tags that the applicant has or wants to pursue. A skill they say they do NOT want is not a tag. [] if none.
+- tags: skills or interests from the allowed tags that the applicant has or wants to pursue. [] if none. Tag only what the words clearly say:
+  - A tag needs a direct mention of that craft or of work that plainly belongs to it. Do not add a tag because a project or an object might involve it.
+  - repair: fixing or mending broken things.
+  - electronics: working with circuits or electronic parts (soldering, wiring, LEDs, microcontrollers, radios). Fixing gadgets or appliances in general is repair, not electronics.
+  - software: writing code or programming. Designing parts in CAD to print them is 3d_printing, not software.
+  - A skill they say they do NOT want is not a tag. If they limit what they want here (for example "here I only want to weld"), tag only that.
 - evidence: for each tag, one object {{"field": "experience" or "project_idea", "quote": "..."}}. The quote must be copied character for character from that field: never translate, shorten inside, or paraphrase it.
 - summary: one or two neutral sentences in English for the reviewer. No names, email addresses, phone numbers or other contact details.
 - suggested_areas: objects {{"area_id": "...", "reason": "..."}} using area ids from the list above only. If an area is closed, say so in the reason.
