@@ -1,4 +1,4 @@
-"""Tests for the review web app, using FastAPI's TestClient (no real server, no network)."""
+"""Tests for the review web app's JSON API and exports, using FastAPI's TestClient (no real server, no network)."""
 
 import csv
 import io
@@ -11,10 +11,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from brasswork import __main__ as pipeline
-from brasswork.app.server import create_app
+from brasswork.app.server import DIST_DIR, create_app
 from brasswork.app.store import DecisionStore
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "data"
+FRONTEND_SRC = ROOT / "frontend" / "src"
 
 XSS_APP = {
     "application_id": "APP-XSS1",
@@ -58,69 +60,111 @@ def first_current_id(outputs):
     return json.loads(first_line)["application_id"]
 
 
-def decide(client, app_id, decision, reason="", staff="Asha"):
-    return client.post(f"/applications/{app_id}/decision", data={"decision": decision, "reason": reason, "staff_name": staff},
-                       follow_redirects=False)
+def decide(client, app_id, decision, reason="", staff="Asha", note=""):
+    return client.post(f"/api/applications/{app_id}/decision",
+                       json={"decision": decision, "reason": reason, "staff_name": staff, "note": note})
+
+
+def list_ids(client, query=""):
+    return [row["id"] for row in client.get(f"/api/applications{query}").json()["rows"]]
 
 
 # --- list -----------------------------------------------------------------------
 
-def test_list_loads_with_counts(client, outputs):
-    page = client.get("/")
-    assert page.status_code == 200
-    assert "Current applications" in page.text
+def test_list_returns_every_current_application(client, outputs):
+    data = client.get("/api/applications").json()
     drafts = (outputs[1] / "drafts.jsonl").read_text(encoding="utf-8").splitlines()
-    assert f"Showing {len(drafts)} of {len(drafts)}" in page.text
+    assert data["total"] == len(drafts) == len(data["rows"])
+    row = data["rows"][0]
+    assert set(row) == {"id", "name", "channel", "areas", "tags", "needs_review", "rules", "decision"}
+    assert row["decision"] == "undecided"
+
+
+def test_meta_has_overview_counts_and_filter_options(client):
+    meta = client.get("/api/meta").json()
+    assert meta["overview"]["current"] == meta["overview"]["undecided"]
+    assert meta["overview"]["decided"] == 0
+    assert {"web", "paper"} <= set(meta["channels"])
+    assert "WOOD" in [area["id"] for area in meta["areas"]]
+    assert meta["drafted_by"] == {"offline": meta["overview"]["current"]} and meta["models"] == []
 
 
 def test_filters_narrow_the_list(client):
-    everything = client.get("/").text
-    flagged = client.get("/?needs_review=yes").text
-    assert "Showing" in flagged and flagged.count("<tr>") < everything.count("<tr>")
-    assert "APP-XSS1" in client.get("/?q=xss1").text
-    assert "APP-XSS1" not in client.get("/?q=xss1&area=ELEC").text
+    everything = list_ids(client)
+    flagged = list_ids(client, "?review=yes")
+    assert 0 < len(flagged) < len(everything)
+    assert list_ids(client, "?q=xss1") == ["APP-XSS1"]
+    assert list_ids(client, "?q=xss1&area=ELEC") == []
+    assert set(list_ids(client, "?channel=paper")).isdisjoint(list_ids(client, "?channel=web"))
+    issues = set(list_ids(client, "?rules=issues"))
+    assert set(list_ids(client, "?rules=pass")).isdisjoint(issues)
 
 
-def test_decision_status_filter(client):
+def test_decision_filters(client):
     decide(client, "APP-XSS1", "more_info")
-    page = client.get("/?status=more_info").text
-    assert "APP-XSS1" in page and "Showing 1 of" in page
+    assert list_ids(client, "?decision=more_info") == ["APP-XSS1"]
+    assert list_ids(client, "?decision=decided") == ["APP-XSS1"]
+    assert "APP-XSS1" not in list_ids(client, "?decision=undecided")
+    assert client.get("/api/meta").json()["overview"]["decided"] == 1
 
 
-def test_superseded_and_rejected_pages(client, outputs):
+def test_rule_summary_leaves_out_the_induction_check(client):
+    row = next(r for r in client.get("/api/applications?q=xss1").json()["rows"])
+    # WOOD: area open, age and availability pass; "no induction on record" is not an issue.
+    assert row["rules"] == {"overall": "pass", "counts": {"pass": 3, "fail": 0, "unclear": 0}}
+
+
+def test_excluded_lists(client, outputs):
     superseded = list(csv.DictReader(open(outputs[1] / "superseded.csv", encoding="utf-8")))
-    page = client.get("/superseded").text
-    for row in superseded:
-        assert row["application_id"] in page and row["replaced_by"] in page
-    assert "Why it couldn" in client.get("/rejected").text
+    rejected = list(csv.DictReader(open(outputs[1] / "rejected.csv", encoding="utf-8")))
+    data = client.get("/api/excluded").json()
+    assert [r["application_id"] for r in data["superseded"]] == [r["application_id"] for r in superseded]
+    assert data["superseded"][0]["replaced_by"] == superseded[0]["replaced_by"]
+    assert data["rejected"] == rejected
 
 
 # --- detail ----------------------------------------------------------------------
 
-def test_detail_shows_all_sections_and_the_draft_banner(client, outputs):
-    page = client.get(f"/applications/{first_current_id(outputs)}").text
-    assert "1. The application" in page and "2. Rule checks" in page and "4. Your decision" in page
-    assert "DRAFT — written by offline (keyword rules). Not a decision." in page
+def test_detail_has_application_rules_draft_and_no_decision(client, outputs):
+    app_id = first_current_id(outputs)
+    data = client.get(f"/api/applications/{app_id}").json()
+    assert data["id"] == app_id
+    assert [b["label"] for b in data["application"]["text_blocks"]] == ["Experience", "Project idea", "Availability notes"]
+    assert data["rules"] and {c["check"] for c in data["rules"][0]["checks"]} <= {"area_open", "age", "induction", "availability"}
+    assert data["draft"]["application_id"] == app_id and data["draft"]["drafted_by"] == "offline"
+    assert data["decision"] is None and data["history"] == []
 
 
-def test_rule_results_use_icon_and_word_not_only_colour(client):
-    page = client.get("/applications/APP-XSS1").text
-    assert "✓ pass" in page and "✗ fail" in page  # WOOD passes age; no induction on record fails
+def test_unknown_application_is_404_with_a_message(client):
+    response = client.get("/api/applications/APP-NOPE")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "No current application APP-NOPE."
 
 
-def test_unknown_application_is_404(client):
-    assert client.get("/applications/APP-NOPE").status_code == 404
+def test_applicant_text_is_sent_as_plain_json_data(client):
+    """The API returns the text unchanged, as JSON (never as HTML). React shows it as text."""
+    response = client.get("/api/applications/APP-XSS1")
+    assert response.headers["content-type"].startswith("application/json")
+    data = response.json()
+    assert data["name"] == "<script>alert('name')</script>"
+    assert data["application"]["text_blocks"][0]["value"] == "I build shelves. <script>alert('experience')</script>"
 
 
-def test_all_applicant_and_draft_text_is_escaped(client):
-    for url in ["/applications/APP-XSS1", "/?q=xss1"]:
-        page = client.get(url).text
-        assert "<script>alert" not in page
-        assert "<img src=x" not in page
-        assert "<b onmouseover" not in page
-    detail = client.get("/applications/APP-XSS1").text
-    assert "&lt;script&gt;alert(&#x27;experience&#x27;)&lt;/script&gt;" in detail
-    assert "&lt;img src=x onerror=alert(&#x27;project&#x27;)&gt;" in detail
+def test_frontend_never_inserts_html():
+    """React escapes text unless dangerouslySetInnerHTML (or innerHTML) is used. Our code uses neither."""
+    sources = list(FRONTEND_SRC.glob("*.js*"))
+    assert sources
+    for path in sources:
+        code = path.read_text(encoding="utf-8")
+        assert "dangerouslySetInnerHTML" not in code, path.name
+        assert "innerHTML" not in code, path.name
+
+
+def test_frontend_is_served_at_the_root(client):
+    if not (DIST_DIR / "index.html").is_file():
+        pytest.skip("frontend not built")
+    page = client.get("/")
+    assert page.status_code == 200 and '<div id="root">' in page.text
 
 
 # --- decisions -------------------------------------------------------------------------
@@ -128,8 +172,8 @@ def test_all_applicant_and_draft_text_is_escaped(client):
 def test_decline_without_reason_is_refused_by_the_server(client):
     response = decide(client, "APP-XSS1", "decline", reason="   ")
     assert response.status_code == 400
-    assert "A reason is required to decline." in response.text
-    assert "Undecided" in client.get("/applications/APP-XSS1").text
+    assert response.json()["detail"] == "A reason is required to decline."
+    assert client.get("/api/applications/APP-XSS1").json()["decision"] is None
 
 
 def test_unknown_decision_value_is_refused(client):
@@ -140,15 +184,21 @@ def test_missing_staff_name_is_refused(client):
     assert decide(client, "APP-XSS1", "book_induction", staff="").status_code == 400
 
 
+def test_body_that_is_not_a_json_object_is_refused(client):
+    assert client.post("/api/applications/APP-XSS1/decision", content="decision=decline").status_code == 400
+    assert client.post("/api/applications/APP-XSS1/decision", json=["decline"]).status_code == 400
+
+
 def test_changing_a_decision_adds_history(client, tmp_path):
-    assert decide(client, "APP-XSS1", "more_info", reason="Which shelf size?").status_code == 303
-    assert decide(client, "APP-XSS1", "decline", reason="Under-age for the woodshop", staff="Ravi").status_code == 303
-    store = DecisionStore(tmp_path / "decisions.db")
-    history = store.history("APP-XSS1")
+    assert decide(client, "APP-XSS1", "more_info", reason="Which shelf size?").status_code == 200
+    response = decide(client, "APP-XSS1", "decline", reason="Under-age for the woodshop", staff="Ravi", note="Called mum")
+    assert response.status_code == 200
+    history = response.json()["history"]
     assert [(h["previous_decision"], h["decision"]) for h in history] == [(None, "more_info"), ("more_info", "decline")]
-    assert store.current("APP-XSS1")["staff_name"] == "Ravi"
-    page = client.get("/applications/APP-XSS1").text
-    assert "Ask for more information → Decline" in page and "Under-age for the woodshop" in page
+    assert response.json()["decision"]["staff_name"] == "Ravi"
+    assert history[1]["note"] == "Called mum"
+    store = DecisionStore(tmp_path / "decisions.db")
+    assert len(store.history("APP-XSS1")) == 2
 
 
 def test_history_rows_cannot_be_changed_or_deleted(client, tmp_path):
@@ -169,18 +219,35 @@ def test_drafts_are_never_stored_in_the_database(client, tmp_path):
     assert tables <= {"decisions", "decision_history", "sqlite_sequence"}
 
 
+def test_old_database_without_note_column_is_upgraded(tmp_path):
+    db = tmp_path / "old.db"
+    conn = sqlite3.connect(db)
+    conn.executescript("""
+        CREATE TABLE decisions (application_id TEXT PRIMARY KEY, decision TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '',
+                                staff_name TEXT NOT NULL, updated_at TEXT NOT NULL);
+        CREATE TABLE decision_history (id INTEGER PRIMARY KEY AUTOINCREMENT, application_id TEXT NOT NULL,
+                                       decision TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', staff_name TEXT NOT NULL,
+                                       created_at TEXT NOT NULL, previous_decision TEXT);
+        INSERT INTO decision_history (application_id, decision, staff_name, created_at) VALUES ('APP-1', 'more_info', 'Asha', 'then');
+    """)
+    conn.close()
+    store = DecisionStore(db)
+    store.record("APP-1", "book_induction", "", "Asha", note="ok")
+    assert [(h["decision"], h["note"]) for h in store.history("APP-1")] == [("more_info", ""), ("book_induction", "ok")]
+
+
 # --- export ------------------------------------------------------------------------------
 
 def test_export_decisions_csv(client):
     decide(client, "APP-XSS1", "more_info")
-    decide(client, "APP-XSS1", "decline", reason="Duplicate of a paper form")
+    decide(client, "APP-XSS1", "decline", reason="Duplicate of a paper form", note="see APP-1")
     response = client.get("/export/decisions.csv")
     assert response.headers["content-type"].startswith("text/csv")
     assert "decisions.csv" in response.headers["content-disposition"]
     rows = list(csv.DictReader(io.StringIO(response.text)))
-    assert list(rows[0]) == ["application_id", "decision", "reason", "staff_name", "decided_at"]
+    assert list(rows[0]) == ["application_id", "decision", "reason", "note", "staff_name", "decided_at"]
     assert rows == [{"application_id": "APP-XSS1", "decision": "decline", "reason": "Duplicate of a paper form",
-                     "staff_name": "Asha", "decided_at": rows[0]["decided_at"]}]  # latest only
+                     "note": "see APP-1", "staff_name": "Asha", "decided_at": rows[0]["decided_at"]}]  # latest only
 
 
 def test_export_history_csv(client):
@@ -192,9 +259,10 @@ def test_export_history_csv(client):
 
 # --- missing outputs ------------------------------------------------------------------------
 
-def test_missing_output_folder_shows_a_clear_message(tmp_path):
+def test_missing_output_folder_gives_a_clear_message(tmp_path):
     client = TestClient(create_app(DATA_DIR, tmp_path / "no-output-here", tmp_path / "decisions.db"))
-    page = client.get("/")
-    assert page.status_code == 503
-    assert "Pipeline outputs not found" in page.text and "drafts.jsonl" in page.text
-    assert "python -m brasswork --input" in page.text
+    response = client.get("/api/meta")
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert "Pipeline outputs not found" in detail and "drafts.jsonl" in detail
+    assert "python -m brasswork --input" in detail
