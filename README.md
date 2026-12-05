@@ -211,6 +211,6 @@ output/      pipeline output from a run with a model
 
 ## Other documents
 
-- [DESIGN.md](DESIGN.md): how it works and why (_TODO_)
+- [DESIGN.md](DESIGN.md): how it works, what goes to the model, what is left to a person, limits
 - [AI_LOG.md](AI_LOG.md): which AI tools were used, and where they were wrong
 - [CHANGELOG.md](CHANGELOG.md)
