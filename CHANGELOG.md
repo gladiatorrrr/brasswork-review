@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-06
+
+### Added (outputs)
+- `output/` from a full run with Groq `qwen/qwen3.8-27b`, prompt v2: 205 of 205 drafts by the model;
+  `eval.md` and `eval_runs/` with offline, Gemini, and Groq prompt v1 and v2 results.
+
 ### Added (docs)
 - `DESIGN.md`: how it works, what is sent to the model and why, what is left to a person, what it does not handle.
 
