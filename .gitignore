@@ -20,6 +20,9 @@ output/.cache/
 *.db
 *.sqlite3
 
+# Frontend: dependencies are installed by npm; the built files in brasswork/app/static/dist ARE committed
+frontend/node_modules/
+
 # Editors / OS
 .vscode/
 .idea/

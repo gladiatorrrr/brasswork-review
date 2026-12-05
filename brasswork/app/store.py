@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS decisions (
     application_id TEXT PRIMARY KEY,
     decision       TEXT NOT NULL,
     reason         TEXT NOT NULL DEFAULT '',
+    note           TEXT NOT NULL DEFAULT '',
     staff_name     TEXT NOT NULL,
     updated_at     TEXT NOT NULL
 );
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS decision_history (
     application_id    TEXT NOT NULL,
     decision          TEXT NOT NULL,
     reason            TEXT NOT NULL DEFAULT '',
+    note              TEXT NOT NULL DEFAULT '',
     staff_name        TEXT NOT NULL,
     created_at        TEXT NOT NULL,
     previous_decision TEXT
@@ -54,6 +56,13 @@ class DecisionStore:
         conn = self._connect()
         try:
             conn.executescript(SCHEMA)
+            # Databases made before the "note" column existed: add it. Adding a column
+            # does not change any existing history row, so the append-only rule holds.
+            for table in ("decisions", "decision_history"):
+                columns = [row["name"] for row in conn.execute(f"PRAGMA table_info({table})")]
+                if "note" not in columns:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+            conn.commit()
         finally:
             conn.close()
 
@@ -63,19 +72,24 @@ class DecisionStore:
         conn.row_factory = sqlite3.Row
         return conn
 
-    def record(self, application_id, decision, reason, staff_name):
-        """Validate and save a decision: update the current one and add a history row."""
-        decision = (decision or "").strip()
-        reason = (reason or "").strip()
-        staff_name = (staff_name or "").strip()
+    def record(self, application_id, decision, reason, staff_name, note=""):
+        """Validate and save a decision: update the current one and add a history row.
+
+        `reason` explains the decision (required to decline); `note` is an
+        optional extra note for other staff.
+        """
+        decision = _text(decision)
+        reason = _text(reason)
+        note = _text(note)
+        staff_name = _text(staff_name)
         if decision not in DECISIONS:
             raise DecisionError(f"Unknown decision {decision!r}. Choose one of: {', '.join(DECISIONS)}.")
         if decision == "decline" and not reason:
             raise DecisionError("A reason is required to decline.")
         if not staff_name:
             raise DecisionError("Please enter your name.")
-        if len(reason) > 2000 or len(staff_name) > 100:
-            raise DecisionError("Reason (2000) or name (100) is too long.")
+        if len(reason) > 2000 or len(note) > 2000 or len(staff_name) > 100:
+            raise DecisionError("Reason or note (2000 characters) or name (100) is too long.")
 
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         conn = self._connect()
@@ -84,14 +98,14 @@ class DecisionStore:
                 previous = conn.execute("SELECT decision FROM decisions WHERE application_id = ?",
                                         (application_id,)).fetchone()
                 conn.execute(
-                    "INSERT INTO decision_history (application_id, decision, reason, staff_name, created_at, previous_decision)"
-                    " VALUES (?, ?, ?, ?, ?, ?)",
-                    (application_id, decision, reason, staff_name, now, previous["decision"] if previous else None))
+                    "INSERT INTO decision_history (application_id, decision, reason, note, staff_name, created_at, previous_decision)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (application_id, decision, reason, note, staff_name, now, previous["decision"] if previous else None))
                 conn.execute(
-                    "INSERT INTO decisions (application_id, decision, reason, staff_name, updated_at) VALUES (?, ?, ?, ?, ?)"
+                    "INSERT INTO decisions (application_id, decision, reason, note, staff_name, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
                     " ON CONFLICT(application_id) DO UPDATE SET decision = excluded.decision, reason = excluded.reason,"
-                    " staff_name = excluded.staff_name, updated_at = excluded.updated_at",
-                    (application_id, decision, reason, staff_name, now))
+                    " note = excluded.note, staff_name = excluded.staff_name, updated_at = excluded.updated_at",
+                    (application_id, decision, reason, note, staff_name, now))
         finally:
             conn.close()
 
@@ -116,3 +130,8 @@ class DecisionStore:
             return [dict(row) for row in conn.execute(sql, params).fetchall()]
         finally:
             conn.close()
+
+
+def _text(value):
+    """A trimmed string; anything that is not a string (None, a number from JSON) counts as empty."""
+    return value.strip() if isinstance(value, str) else ""

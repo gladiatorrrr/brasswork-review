@@ -5,6 +5,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed (review app frontend)
+- The review app is now a React single-page app (`frontend/`, built with Vite into
+  `brasswork/app/static/dist/`, which is committed so running it needs Python only).
+- FastAPI serves a JSON API (`/api/meta`, `/api/applications`, `/api/applications/{id}`,
+  `/api/applications/{id}/decision`, `/api/excluded`); filtering stays on the server. Errors come
+  back as `{"detail": ...}` and are shown in the page.
+- New look: overview cards that act as filters, status pills with icons, a two-column detail page
+  (one column under 960px), previous/next through the filtered list, decision option cards and a
+  history timeline. Routing by URL hash, so back and refresh work.
+- New filters: rule result (any fail / any unclear / all pass) and channel.
+
+### Added
+- Optional decision `note` for other staff, stored with each decision and history entry and
+  exported in `decisions.csv`. Older databases get the column added on start.
+
+### Removed
+- Server-rendered HTML pages (`brasswork/app/pages.py`) and their CSS/JS.
+
 ### Fixed
 - Eval: stability only counts samples with 2+ successful runs ("not measurable" otherwise); per-run exact
   match shows its draft count; new "Same samples only" table compares each model with offline on the
