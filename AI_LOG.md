@@ -186,3 +186,20 @@ Entries are added as they happen, newest last.
   "Same samples only" table scores offline on exactly the samples the model was scored on (Gemini 75.0%
   vs offline 91.7% exact match on those 12). Eval rows now also keep the evidence and summary, so a
   wrong tag can be traced to the words that caused it.
+
+### 13. The first prompt let the model tag whatever a project might involve
+
+- **What it wrote:** the system prompt defined tags in one line ("skills or interests ... the
+  applicant has or wants to pursue").
+- **What was wrong:** on Groq `qwen/qwen3.8-27b` the model added tags the staff member never chose:
+  `electronics` for "I fix friends' broken gadgets" (18 false positives), `software` for CAD
+  design, and `software` for "Software is my day job, so here I only want to weld". Tag exact match
+  was 65.6% against 90.0% for the keyword rules, and the same 10 samples failed in all 3 runs.
+- **How it was noticed:** the failing-cases and per-tag tables in `eval.md`: high recall, low
+  precision, concentrated in `electronics` and `software`.
+- **What changed:** prompt v2 says a tag needs a direct mention, gives a one-line meaning for
+  `repair`, `electronics` and `software`, and says "here I only want X" means tag only X. The rules
+  are general definitions, not fixes for single samples (S02's label counts a day job as
+  `software`, so "ignore the day job" would have been wrong). Result: 86.2% exact match, micro F1
+  0.941, 100% stable. New cost: "I worked in a fabrication shop" no longer gets `metalwork` (3
+  misses). Both prompt versions stay in `eval.md` for comparison.
