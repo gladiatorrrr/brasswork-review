@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (docs)
+- `DESIGN.md`: how it works, what is sent to the model and why, what is left to a person, what it does not handle.
+
 ### Changed (prompt v2)
 - Clearer tag rules in the model prompt: a tag needs a direct mention; one-line meanings for
   `repair`, `electronics` and `software`; "here I only want X" tags only X. `PROMPT_VERSION` is `v2`.
