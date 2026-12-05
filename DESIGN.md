@@ -9,7 +9,7 @@ makes every decision in the review app.
 ```
 applications.jsonl ─► loader ─► repeats ─► rules ─► drafter ─► output/*.csv, drafts.jsonl
 areas.json ────────────────────────────────┘                        │
-                                                       review app (FastAPI + SQLite) ◄┘
+                                       review app (FastAPI JSON API + SQLite, React page) ◄┘
 ```
 
 1. **Load** (`loader.py`). Every line is read on its own. A line is usable if it is a JSON
@@ -38,10 +38,13 @@ areas.json ───────────────────────
    - **Application layer**: plain code adds suggested areas, questions for staff and
      rule-based review reasons (any `unclear`, an age fail, a closed or unknown area).
      `needs_review` is true if there is any review reason at all.
-5. **Review app** (`brasswork/app/`). Server-rendered pages with filters, a detail page with
-   the application, the rule results and the draft (in a dashed box marked "DRAFT ... Not a
-   decision."), and a decision form. Decisions live in SQLite, apart from the drafts, with an
-   append-only history (triggers refuse updates and deletes). Export to `decisions.csv`.
+5. **Review app** (`brasswork/app/`, `frontend/`). FastAPI reads the outputs and serves a small
+   JSON API; filtering is done there. The page is React, built once into `static/dist/` and
+   committed, so it runs with Python only. It shows a filtered list, then per application: the
+   application, the rule results, the draft (dashed amber box, "AI DRAFT · A suggestion only, not
+   a decision") and a decision form. Applicant text is shown as text through React, never as HTML.
+   Decisions live in SQLite, apart from the drafts, with an append-only history (triggers refuse
+   updates and deletes). Export to `decisions.csv`.
 
 ## What we send to the model, and why
 
@@ -68,7 +71,9 @@ If a call still fails after retries and one repair attempt, that application get
 draft with `needs_review: true`, and the run finishes.
 
 Calls use temperature 0 and JSON mode, retry 429/5xx/timeouts with backoff, and are cached by
-model, prompt version and exact request, so reruns don't pay again.
+model, prompt version and exact request, so reruns don't pay again. The prompt defines each tag in
+a line and asks for a direct mention: the first version let the model tag whatever a project might
+involve, and `eval.md` keeps both versions so the difference is measured, not claimed.
 
 ## What the tool leaves to a person
 
@@ -92,8 +97,9 @@ model, prompt version and exact request, so reruns don't pay again.
   have never welded") and only flags non-English text, it doesn't read it. It can miss tags.
 - **The model can still be wrong** in ways that pass the checks: a plausible but wrong tag, or a
   weak summary. The eval reports these; staff should read the original text, not just the note.
-- **Free-tier limits.** Rate limits and quotas make the hosted model fall back to offline often;
-  those drafts say so in `drafted_by` and review reasons, and the eval counts them as errors.
+- **Free-tier limits.** Per-minute and daily token limits slow runs down and can make the model
+  fall back to offline; those drafts say so in `drafted_by` and review reasons, the eval counts
+  them as errors, and a rerun only redrafts them (good replies are cached).
 - **No booking.** The app records decisions; it doesn't schedule inductions, email applicants,
   or check that a slot is still free.
 - **One person on one computer.** The app has no login or user accounts (the staff name is typed

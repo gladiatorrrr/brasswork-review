@@ -185,19 +185,23 @@ pytest
 
 ## Model used
 
-- **Hosted:** `gemini-3-flash-preview` through Google's OpenAI-compatible endpoint
-  (`https://generativelanguage.googleapis.com/v1beta/openai/`), free tier. `gemini-3.8-flash`,
-  `gemini-3.7-flash`, `gemini-3.6-flash` and `gemini-3.5-flash` were tried first but returned
-  HTTP 503 "high demand" or timed out on 3 December 2026.
-- **Local (bonus):** _TODO (phase 9)_.
+- **Hosted (main):** `qwen/qwen3.8-27b` on Groq's OpenAI-compatible endpoint
+  (`https://api.groq.com/openai/v1`), free tier. Settings: `LLM_EXTRA_BODY={"reasoning_effort":"none"}`
+  (turns the model's thinking off: faster replies and clean JSON) and `LLM_MIN_INTERVAL_SECONDS=2`.
+  The output files in `output/` come from this model with prompt v2.
+- **Hosted (backup):** `gemini-3-flash-preview` through Google's OpenAI-compatible endpoint
+  (`https://generativelanguage.googleapis.com/v1beta/openai/`), free tier, with
+  `LLM_EXTRA_BODY={"reasoning_effort":"low"}` and `LLM_MIN_INTERVAL_SECONDS=5`. Only one model is
+  used per run; switching means changing the three `LLM_*` values. Its free daily quota ran out
+  after about 12–30 drafts on each try, so it is not the main model.
+- **Local (bonus):** _TODO_.
 
-Settings used for the hosted runs: `LLM_EXTRA_BODY={"reasoning_effort":"low"}` and
-`LLM_MIN_INTERVAL_SECONDS=5`. In a 4-call check, `low` and `minimal` drafts took 6.5–9 s versus
-about 32–35 s without the setting (measured during a busy period, so partly server load), with the
-same tags, review flags and summary content. Leave `LLM_EXTRA_BODY` unset for providers that don't
-support `reasoning_effort`.
+Free-tier limits seen: Groq allows a limited number of output tokens per minute (runs slow down
+and retry; nothing is lost) and 200,000 tokens per day (one full run of 205 applications plus one
+90-call eval is about the daily budget). Results for every model tried are in `output/eval.md`.
 
 The code is provider-neutral: any OpenAI-compatible endpoint works through the three variables.
+Leave `LLM_EXTRA_BODY` unset for providers that don't support `reasoning_effort`.
 
 ## Repository layout
 
