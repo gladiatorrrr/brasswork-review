@@ -352,7 +352,7 @@ def test_cli_only_drafts_the_named_ids_with_the_model(tmp_path, monkeypatch):
 
 
 def test_error_detail_reads_a_json_list_body():
-    # Gemini sends errors as a JSON list, which the openai library doesn't unpack.
+    # Some providers send errors as a JSON list, which the openai library doesn't unpack.
     from brasswork.llm_drafter import _error_detail
 
     body = '[{"error": {"code": 503, "message": "This model is currently experiencing high demand.", "status": "UNAVAILABLE"}}]'

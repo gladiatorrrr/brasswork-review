@@ -529,7 +529,7 @@ def _error_detail(error):
     """A short "HTTP 503: <server message>" for logs and review reasons.
 
     The openai library's own message can be just "Error code: 503" when a provider
-    sends its error body as a JSON list (Gemini does), so we read the body ourselves.
+    sends its error body as a JSON list, so we read the body ourselves.
     """
     status = getattr(error, "status_code", None)
     message = ""

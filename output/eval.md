@@ -9,7 +9,6 @@ What is measured: the text drafter alone (tags and `needs_review` from the appli
 | Label | Drafted by | Model | Runs x samples | Tag exact match | Tag micro F1 | needs_review accuracy (final) | needs_review accuracy (model alone) | Fully stable samples | Median latency | Fallbacks |
 |---|---|---|---|---|---|---|---|---|---|---|
 | offline | offline | - | 1 x 30 | 90.0% | 0.965 | 100.0% | n/a | n/a (1 run) | 0.63 ms | 0 of 30 |
-| gemini-3-flash-preview | llm | gemini-3-flash-preview | 3 x 30 | 75.0% | 0.900 | 100.0% | 100.0% | not measurable | 5.99 s | 78 of 90 |
 | qwen_qwen3.8-27b | llm | qwen/qwen3.8-27b | 3 x 30 | 65.6% | 0.878 | 100.0% | 100.0% | 96.7% of 30 | 624.00 ms | 0 of 90 |
 | qwen_qwen3.8-27b_prompt-v2 | llm | qwen/qwen3.8-27b | 3 x 30 | 86.2% | 0.941 | 100.0% | 100.0% | 100.0% of 30 | 558.00 ms | 3 of 90 |
 
@@ -19,7 +18,6 @@ Each model compared with the offline drafter on exactly the samples where the mo
 
 | Model | Samples | Model exact match | Offline exact match | Model micro F1 | Offline micro F1 | Model needs_review accuracy | Offline needs_review accuracy | Expected needs_review = true among them |
 |---|---|---|---|---|---|---|---|---|
-| gemini-3-flash-preview | 12 (S01, S02, S03, S04, S05, S06, S07, S09, S10, S11, S16, S18) | 75.0% | 91.7% | 0.900 | 0.973 | 100.0% | 100.0% | 0 |
 | qwen_qwen3.8-27b | 30 (S01, S02, S03, S04, S05, S06, S07, S08, S09, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S27, S28, S29, S30) | 65.6% | 90.0% | 0.878 | 0.965 | 100.0% | 100.0% | 4 |
 | qwen_qwen3.8-27b_prompt-v2 | 30 (S01, S02, S03, S04, S05, S06, S07, S08, S09, S10, S11, S12, S13, S14, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S27, S28, S29, S30) | 86.2% | 90.0% | 0.941 | 0.965 | 100.0% | 100.0% | 4 |
 
@@ -77,146 +75,6 @@ Only 1 run, because the offline drafter is deterministic: the same text always g
 ### Latency and cost
 
 Time per offline draft (30 drafts): mean 0.80 ms, median 0.63 ms, p95 1.18 ms, min 0.02 ms, max 3.33 ms.
-
-## Results: gemini-3-flash-preview
-
-| | |
-|---|---|
-| Date | 2026-12-03T20:45:27 |
-| Drafted by | llm |
-| Model | gemini-3-flash-preview |
-| Extra request options | {"reasoning_effort": "low"} |
-| Prompt version | v1 |
-| Git commit | `eaf1d7f-dirty` |
-| Runs | 3 |
-| Samples | 30 (`data/labelled_sample.jsonl`) |
-| Drafts scored | 12 of 90 (78 fallbacks counted as errors) |
-
-### Tags
-
-- Exact match (predicted set = expected set): **75.0%** (per run: run 1 72.7% of 11, run 3 100.0% of 1)
-- Micro precision 0.818, recall 1.000, F1 **0.900** (tp 18, fp 4, fn 0)
-
-| Tag | Support | TP | FP | FN | Precision | Recall | F1 |
-|---|---|---|---|---|---|---|---|
-| woodworking | 1 | 1 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| electronics | 3 | 3 | 2 | 0 | 0.600 | 1.000 | 0.750 |
-| 3d_printing | 4 | 4 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| laser_cutting | 0 | 0 | 0 | 0 | n/a | n/a | n/a |
-| textiles | 1 | 1 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| metalwork | 2 | 2 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| software | 3 | 3 | 1 | 0 | 0.750 | 1.000 | 0.857 |
-| repair | 4 | 4 | 1 | 0 | 0.800 | 1.000 | 0.889 |
-
-### needs_review
-
-"Final" is what the pipeline outputs: the model's flag OR the offline text flags OR problems found in the model's reply. "Model alone" is the model's own flag, to show what the safety net adds.
-
-| Flag | Accuracy | Precision (true) | Recall (true) | TP | FP | FN | TN |
-|---|---|---|---|---|---|---|---|
-| Final | 100.0% | n/a | n/a | 0 | 0 | 0 | 12 |
-| Model alone | 100.0% | n/a | n/a | 0 | 0 | 0 | 12 |
-
-### Failing cases
-
-| Sample | Expected tags | Predicted tags | Expected review | Predicted review (final / model) | Text | Failed in runs |
-|---|---|---|---|---|---|---|
-| S03 | repair | electronics, repair | False | False / False | I fix friends' broken gadgets. \| Bring my broken toaster back to life. | 1 of 3 |
-| S06 | software | electronics, software | False | False / False | I write Python scripts at work. \| A sensor dashboard for my building's water tank. | 1 of 3 |
-| S10 | 3d_printing | 3d_printing, repair, software | False | False / False | I design parts in CAD and print them at a friend's place. \| Replacement parts for my bicyc | 1 of 3 |
-
-Fallbacks (model gave no usable draft; counted as errors):
-
-- run 1 S08: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S12: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S13: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S14: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S15: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S16: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S17: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S19: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S20: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S21: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S22: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S23: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S24: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S25: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S26: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S27: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S28: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S29: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 1 S30: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S01: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S02: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S03: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S04: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S05: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S06: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S07: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S08: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S09: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S10: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S11: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S12: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S13: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S14: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S15: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S16: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S17: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S18: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S19: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S20: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S21: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S22: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S23: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S24: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S25: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S26: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S27: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S28: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S29: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 2 S30: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S01: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S02: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S03: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S04: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S05: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S06: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S07: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S08: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S09: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S10: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S11: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S12: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S13: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S14: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S15: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S17: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S18: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S19: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S20: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S21: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S22: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S23: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S24: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S25: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S26: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S27: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S28: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S29: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-- run 3 S30: RateLimitError after 3 tries (HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-)
-
-### Run-to-run variation
-
-Not measurable: no sample has two or more successful runs to compare (the other runs fell back to the offline drafter).
-
-### Latency and cost
-
-Time per successful model call (12 drafts): mean 6.51 s, median 5.99 s, p95 13.60 s, min 1.76 s, max 13.60 s.
-
-- Extra calls (retries and JSON repairs): 162
-- Fallbacks to the offline drafter: 78 of 90 drafts
-- Mean tokens per draft: input 578, output 213
 
 ## Results: qwen_qwen3.8-27b
 

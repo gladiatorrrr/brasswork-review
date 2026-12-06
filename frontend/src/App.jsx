@@ -109,7 +109,7 @@ export default function App() {
   );
 }
 
-// Which drafter wrote the drafts, e.g. "Drafts: gemini-3-flash-preview" or "Drafts: offline".
+// Which drafter wrote the drafts, e.g. "Drafts: qwen/qwen3.8-27b" or "Drafts: offline".
 function ModelChip({ meta }) {
   const sources = Object.entries(meta.drafted_by);
   const title = sources.map(([source, count]) => `${source}: ${count}`).join(", ");
