@@ -99,9 +99,9 @@ Entries are added as they happen, newest last.
 
 - **What it wrote:** on a failed call, the drafter logged only the error class and try count,
   e.g. `InternalServerError after 3 tries`.
-- **What was wrong:** the first real Gemini run failed on all three applications, and the log
+- **What was wrong:** the first real hosted-model run failed on all three applications, and the log
   couldn't say why. The `openai` library's own message was just `Error code: 503`, because
-  Gemini sends its error body as a JSON *list*, which the library doesn't unpack. A wrong prompt,
+  the provider sent its error body as a JSON *list*, which the library doesn't unpack. A wrong prompt,
   wrong JSON mode or a provider outage would all have looked the same.
 - **How it was noticed:** reading `llm_calls.jsonl` after the run, then making single diagnostic
   calls and printing the raw response body. It said: "This model is currently experiencing high
@@ -119,7 +119,7 @@ Entries are added as they happen, newest last.
   application"). The filter dropped that sentence, so the draft said the model flagged it
   "without a reason". The brief for this step only asked for the filter on summary and questions:
   review reasons *describe* problems, so quoting decision words there is expected.
-- **How it was noticed:** reading the three real Gemini drafts side by side with the call log;
+- **How it was noticed:** reading the three real model drafts side by side with the call log;
   the reason "Dropped 1 model review reason(s)" next to "flagged without a reason" didn't add up.
   The same reading showed a duplicated evidence quote and ".;" in an area reason.
 - **What changed:** review reasons are filtered for contact details only; summary and questions
@@ -133,7 +133,7 @@ Entries are added as they happen, newest last.
 - **What was wrong:** a 400 can have other causes, e.g. an option in `LLM_EXTRA_BODY` the provider
   doesn't accept. Then JSON mode would be switched off for no reason (and a call wasted).
 - **How it was noticed:** while planning the `reasoning_effort` speed test I asked what happens if
-  Gemini rejects `"minimal"`; tracing the code showed it would wrongly blame JSON mode.
+  the provider rejects `"minimal"`; tracing the code showed it would wrongly blame JSON mode.
 - **What changed:** if the retry without `response_format` is also rejected, JSON mode is switched
   back on and the error is reported as a bad request. Covered by a test.
 
@@ -175,15 +175,15 @@ Entries are added as they happen, newest last.
 
 - **What it wrote:** the first eval report computed stability over every sample, and compared the
   model's scores with offline's scores on all 30 samples.
-- **What was wrong:** the free-tier quota ran out after 12 successful Gemini drafts (78 of 90 fell
-  back). No sample had two successful runs, yet the report said "Fully stable samples: 100%", a
-  number with nothing behind it. And Gemini was scored only on 12 easy samples (none of the hard
+- **What was wrong:** on an early hosted-model run the free-tier quota ran out after 12 successful
+  drafts (78 of 90 fell back). No sample had two successful runs, yet the report said "Fully stable samples: 100%", a
+  number with nothing behind it. And the model was scored only on 12 easy samples (none of the hard
   cases S25–S30), while offline was scored on all 30, so the headline table compared different things.
 - **How it was noticed:** reading the rebuilt report next to the eval log, which showed run 2 had
   0 successful drafts. 100% stability over 3 runs was impossible.
 - **What changed:** stability only counts samples with two or more successful runs and otherwise says
   "not measurable"; per-run exact match shows how many drafts each figure rests on; a new
-  "Same samples only" table scores offline on exactly the samples the model was scored on (Gemini 75.0%
+  "Same samples only" table scores offline on exactly the samples the model was scored on (model 75.0%
   vs offline 91.7% exact match on those 12). Eval rows now also keep the evidence and summary, so a
   wrong tag can be traced to the words that caused it.
 

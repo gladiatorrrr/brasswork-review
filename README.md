@@ -60,7 +60,7 @@ python -m brasswork --input data --output output
 
 | Variable | Required | Meaning |
 |----------|----------|---------|
-| `LLM_BASE_URL` | yes | e.g. `https://generativelanguage.googleapis.com/v1beta/openai/` (Gemini), `http://localhost:11434/v1` (Ollama) |
+| `LLM_BASE_URL` | yes | e.g. `https://api.groq.com/openai/v1` (Groq), `http://localhost:11434/v1` (Ollama) |
 | `LLM_MODEL` | yes | model name at that endpoint |
 | `LLM_API_KEY` | yes | API key (any non-empty text for local runtimes that don't check it) |
 | `LLM_MIN_INTERVAL_SECONDS` | no | wait at least this long between calls, for free-tier rate limits |
@@ -171,7 +171,7 @@ python -m brasswork.eval --labelled data/labelled_sample.jsonl --output output  
 | `--report-only` | rebuild `eval.md` from saved results without drafting |
 
 Raw results are saved per label in `output/eval_runs/<label>.jsonl`. `eval.md` is rebuilt from all
-of them, with a comparison table when there is more than one (e.g. offline vs Gemini vs Ollama).
+of them, with a comparison table when there is more than one (e.g. offline vs Groq vs Ollama).
 It reports tag exact match, micro and per-tag precision/recall/F1, `needs_review` accuracy and
 confusion matrix (both the final flag and the model's own flag), failing cases, run-to-run
 stability, latency (mean/median/p95/min/max), retries, fallbacks and tokens. Drafts where the
@@ -189,17 +189,13 @@ pytest
   (`https://api.groq.com/openai/v1`), free tier. Settings: `LLM_EXTRA_BODY={"reasoning_effort":"none"}`
   (turns the model's thinking off: faster replies and clean JSON) and `LLM_MIN_INTERVAL_SECONDS=2`.
   The output files in `output/` come from this model with prompt v2.
-- **Hosted (backup):** `gemini-3-flash-preview` through Google's OpenAI-compatible endpoint
-  (`https://generativelanguage.googleapis.com/v1beta/openai/`), free tier, with
-  `LLM_EXTRA_BODY={"reasoning_effort":"low"}` and `LLM_MIN_INTERVAL_SECONDS=5`. Only one model is
-  used per run; switching means changing the three `LLM_*` values. Its free daily quota ran out
-  after about 12–30 drafts on each try, so it is not the main model.
+  Only one model is used per run; switching means changing the three `LLM_*` values.
 - **Local (bonus):** not done. The code works with a local runtime such as Ollama through the
   same three variables (see `.env.ollama.example`), but no local model was run or evaluated.
 
 Free-tier limits seen: Groq allows a limited number of output tokens per minute (runs slow down
 and retry; nothing is lost) and 200,000 tokens per day (one full run of 205 applications plus one
-90-call eval is about the daily budget). Results for every model tried are in `output/eval.md`.
+90-call eval is about the daily budget). Eval results are in `output/eval.md`.
 
 The code is provider-neutral: any OpenAI-compatible endpoint works through the three variables.
 Leave `LLM_EXTRA_BODY` unset for providers that don't support `reasoning_effort`.

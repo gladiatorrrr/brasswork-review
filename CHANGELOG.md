@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added (outputs)
 - `output/` from a full run with Groq `qwen/qwen3.8-27b`, prompt v2: 205 of 205 drafts by the model;
-  `eval.md` and `eval_runs/` with offline, Gemini, and Groq prompt v1 and v2 results.
+  `eval.md` and `eval_runs/` with offline and Groq prompt v1 and v2 results.
 
 ### Added (docs)
 - `DESIGN.md`: how it works, what is sent to the model and why, what is left to a person, what it does not handle.
@@ -101,7 +101,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - Model review reasons are filtered for contact details only (they may quote decision words when
   describing an injection); duplicate evidence is listed once; area reason punctuation tidied.
-- Model failures record the HTTP status and the provider's own error message (Gemini sends errors
+- Model failures record the HTTP status and the provider's own error message (some providers send errors
   as a JSON list, which the `openai` library reports only as `Error code: 503`).
 - `.env.example` lists the optional variables (commented out, no values).
 - `build_draft` uses the model's checked summary, area suggestions and questions when present.
