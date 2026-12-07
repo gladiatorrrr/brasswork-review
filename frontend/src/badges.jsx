@@ -9,6 +9,8 @@ const RESULTS = {
   pass: { label: "Pass", icon: "check", tone: "green" },
   fail: { label: "Fail", icon: "x", tone: "red" },
   unclear: { label: "Unclear", icon: "help", tone: "amber" },
+  // Everything else passes, but no valid induction is on record for an area yet.
+  needs_induction: { label: "Needs induction", icon: "clock", tone: "purple" },
   none: { label: "No checks", icon: "minus", tone: "grey" },
 };
 
@@ -26,6 +28,7 @@ export function ResultBadge({ result }) {
 
 export const DECISIONS = {
   book_induction: { label: "Book an induction", short: "Induction booked", icon: "check", tone: "green" },
+  already_inducted: { label: "Already inducted", short: "Already inducted", icon: "shield", tone: "purple" },
   more_info: { label: "Ask for more information", short: "More info asked", icon: "help", tone: "sky" },
   decline: { label: "Decline", short: "Declined", icon: "x", tone: "red" },
 };

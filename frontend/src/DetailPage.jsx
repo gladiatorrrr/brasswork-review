@@ -51,7 +51,7 @@ export default function DetailPage({ id, visibleIds, onDecision }) {
   return (
     <>
       <div className="detail-nav">
-        <a className="back-link" href="#/">
+        <a className="back-link" href="#/applications">
           <Icon name="back" size={16} />
           Back to applications
         </a>
@@ -175,6 +175,11 @@ function RulesCard({ rules }) {
         {rules.map((area) => (
           <div key={area.area_id} className="area-box">
             <h3>{area.area_name ? `${area.area_name} (${area.area_id})` : area.area_id}</h3>
+            {area.checks.some((check) => check.check === "area_open" && check.result === "fail") && (
+              <p className="muted small area-note">
+                This area can't be booked. If the application asks for other areas, its result is for those.
+              </p>
+            )}
             {area.checks.map((check) => (
               <div key={check.check} className={`check-row tone-${check.result}`}>
                 <span className="check-icon"><Icon name={RESULT_ICONS[check.result] || "minus"} size={14} /></span>
