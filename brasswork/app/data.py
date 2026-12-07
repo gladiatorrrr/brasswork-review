@@ -13,11 +13,6 @@ from brasswork.loader import load_applications
 
 REQUIRED_OUTPUTS = ["drafts.jsonl", "rule_checks.csv", "rejected.csv", "superseded.csv"]
 
-# The induction check "fails" whenever no valid induction is on record, which is
-# normal for new people (booking the induction is the point). So it is not
-# counted as a rule issue in the list.
-CHECKS_NOT_COUNTED_AS_ISSUES = {"induction"}
-
 
 class ReviewData:
     """Everything the app shows, loaded once when it starts."""
@@ -59,11 +54,6 @@ class ReviewData:
         if areas_file.is_file():
             areas = json.loads(areas_file.read_text(encoding="utf-8")).get("areas", [])
             self.area_names = {a["area_id"]: a.get("name", a["area_id"]) for a in areas}
-
-    def rule_issue_count(self, application_id):
-        """How many checks are fail or unclear, not counting the induction check."""
-        return sum(1 for row in self.rule_rows.get(application_id, [])
-                   if row["result"] in ("fail", "unclear") and row["check"] not in CHECKS_NOT_COUNTED_AS_ISSUES)
 
     def applicant_name(self, application_id):
         applicant = self.applications.get(application_id, {}).get("applicant")

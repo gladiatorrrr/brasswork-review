@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from brasswork import __main__ as pipeline
+from brasswork.app import api
 from brasswork.app.server import DIST_DIR, create_app
 from brasswork.app.store import DecisionStore
 
@@ -108,10 +109,54 @@ def test_decision_filters(client):
     assert client.get("/api/meta").json()["overview"]["decided"] == 1
 
 
-def test_rule_summary_leaves_out_the_induction_check(client):
+def test_missing_induction_is_its_own_result_not_pass(client):
     row = next(r for r in client.get("/api/applications?q=xss1").json()["rows"])
-    # WOOD: area open, age and availability pass; "no induction on record" is not an issue.
-    assert row["rules"] == {"overall": "pass", "counts": {"pass": 3, "fail": 0, "unclear": 0}}
+    # WOOD: area open, age and availability pass, but no induction on record.
+    assert row["rules"] == {"overall": "needs_induction", "counts": {"pass": 3, "fail": 0, "unclear": 0},
+                            "needs_induction": ["WOOD"], "unavailable_areas": []}
+    assert "APP-XSS1" in list_ids(client, "?rules=induction")
+    assert "APP-XSS1" not in list_ids(client, "?rules=pass")
+    assert "APP-XSS1" not in list_ids(client, "?rules=issues")
+
+
+def _check(area, check, result):
+    return {"area_id": area, "check": check, "result": result, "detail": ""}
+
+
+def _passing_area(area, induction="pass"):
+    return [_check(area, "area_open", "pass"), _check(area, "age", "pass"),
+            _check(area, "induction", induction), _check(area, "availability", "pass")]
+
+
+def test_rule_summary_all_pass_needs_the_induction_too():
+    assert api.rule_summary(_passing_area("WOOD"))["overall"] == "pass"
+    # The counts are for the other checks only, whether or not the induction is on record.
+    assert api.rule_summary(_passing_area("WOOD"))["counts"] == {"pass": 3, "fail": 0, "unclear": 0}
+    assert api.rule_summary(_passing_area("WOOD", induction="fail"))["overall"] == "needs_induction"
+    # An induction record that can't be read is unclear, not a missing induction.
+    assert api.rule_summary(_passing_area("WOOD", induction="unclear"))["overall"] == "unclear"
+
+
+def test_rule_summary_ignores_an_unknown_area_when_another_can_be_booked():
+    # Like APP-33641: ELEC passes (no induction yet), ROBOTICS is not a real area.
+    rows = _passing_area("ELEC", induction="fail") + [_check("ROBOTICS", "area_open", "fail")]
+    summary = api.rule_summary(rows)
+    assert summary["overall"] == "needs_induction"
+    assert summary["unavailable_areas"] == ["ROBOTICS"]
+    assert summary["counts"] == {"pass": 3, "fail": 0, "unclear": 0}
+
+
+def test_rule_summary_fails_when_no_requested_area_can_be_booked():
+    # Like APP-89616: the only area asked for is closed.
+    summary = api.rule_summary([_check("LASER", "area_open", "fail")])
+    assert summary["overall"] == "fail"
+    assert summary["counts"]["fail"] == 1
+
+
+def test_rule_summary_still_fails_on_a_real_problem_in_a_bookable_area():
+    rows = _passing_area("ELEC") + [_check("ROBOTICS", "area_open", "fail")]
+    rows[1] = _check("ELEC", "age", "fail")
+    assert api.rule_summary(rows)["overall"] == "fail"
 
 
 def test_excluded_lists(client, outputs):

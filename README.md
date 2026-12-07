@@ -6,7 +6,7 @@ Take-home task for the CMTPL AI and Data Science Internship 2027.
 the makerspace rules (in plain Python, not with the model), drafts a short note for the
 reviewer with a language model, and gives staff a small web app where they make the decision.
 
-**Screen recording** of the review app in use (under 3 minutes): _LINK_TO_RECORDING_
+**Screen recording** of the review app in use (under 3 minutes): https://drive.google.com/file/d/1kq2Y0FkcuNhjTrHbA5diJS10c21Am6X4/view?usp=sharing
 
 ## Setup
 
@@ -119,20 +119,23 @@ What staff can do:
 - **Applications list**: four overview cards (current, not decided yet, draft says "read the
   original", decided) that work as quick filters; a search box (name or id) and filters for area,
   rule checks, the draft's review flag, decision and channel. Filtering is done by the server.
-  Each row shows the applicant, requested areas, an overall rule result with pass/fail/unclear
-  counts (not counting a missing induction: booking one is the point), the draft's tags and
-  review flag, and the decision.
+  Each row shows the applicant, requested areas, an overall rule result (All pass, Needs
+  induction, Unclear or Fail) with pass/fail/unclear counts for the checks other than the
+  induction, the draft's tags and review flag, and the decision. "Needs induction" means every
+  other check passes but no valid induction is on record yet; "All pass" includes the induction.
+  An area that doesn't exist or is closed is shown as "not offered" and the result is for the
+  other requested areas; if none of them can be booked, the result is Fail.
 - **Detail page**: the application (free text and all other fields), the rule checks per area,
   the AI draft in a dashed amber box labelled "AI DRAFT · A suggestion only, not a decision",
   and the decision form. Previous / Next go through the filtered list.
-- **Decide**: book an induction, ask for more information, or decline. Declining needs a reason
+- **Decide**: book an induction, mark as already inducted, ask for more information, or decline. Declining needs a reason
   (checked by the server). An optional note for other staff. The staff name is remembered in the
   browser. Changing a decision adds an entry to the history timeline; nothing is ever edited.
 - **Rejected & superseded**: read-only lists of what the pipeline set aside and why.
 - **Export**: the button in the top bar downloads `decisions.csv` (latest decision per
   application: `application_id, decision, reason, note, staff_name, decided_at`). The full
   history is at `/export/decision_history.csv`. Decision values are `book_induction`,
-  `more_info`, `decline`.
+  `already_inducted`, `more_info`, `decline`.
 
 Safety: the API sends applicant and draft text as JSON data, and React shows it as text (the
 frontend never uses `dangerouslySetInnerHTML` or `innerHTML`; a test checks this). Some

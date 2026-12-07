@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 DECISIONS = {
     "book_induction": "Book an induction",
+    "already_inducted": "Already inducted",
     "more_info": "Ask for more information",
     "decline": "Decline",
 }

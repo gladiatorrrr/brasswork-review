@@ -5,6 +5,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Dashboard page (`#/`): four gradient overview cards that open the filtered list, applications by
+  area, a decisions donut, overall rule check results, undecided applications that need a closer
+  look, and what the pipeline set aside. Counted in the browser from the existing API; no backend change.
+- Left sidebar with Dashboard, Applications and Rejected & superseded; on phones it slides in from
+  a menu button (Escape or a click outside closes it).
+- Light/dark mode toggle in the top bar (light by default, remembered in the browser).
+
+- New overall rule result **Needs induction** (purple): every other check passes but no valid
+  induction is on record yet. "All pass" now includes the induction. New list filter for it, and it
+  is shown on the dashboard's rule check bar.
+- New staff decision **Already inducted** (`already_inducted`, purple) next to "Book an induction".
+  The decision options are now a 2×2 grid. It is exported in `decisions.csv` like the others.
+
+### Changed
+- An area that doesn't exist or is closed no longer makes the whole application Fail when the
+  applicant also asked for an area that can be booked: it is shown as "not offered" and the result
+  is for the other areas (e.g. APP-33641 asks for ELEC and the unknown ROBOTICS: now Needs induction
+  for ELEC instead of Fail). If no requested area can be booked, the result is still Fail.
+  `rule_checks.csv` is unchanged; only the app's summary of it changed.
+- The applications list moved to `#/applications` and no longer shows the overview cards.
+- Restyled: pink accent with pink/purple/blue/orange gradients, Inter or system font, a
+  4/8/12/16/24/32 px spacing scale, 8 px radius on inputs and buttons, 12 px on cards, subtle borders,
+  one focus outline for keyboard use, grey placeholders while dashboard charts load.
+
 ## [1.0.0] - 2026-12-06
 
 ### Added (outputs)

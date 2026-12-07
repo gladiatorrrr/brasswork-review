@@ -1,4 +1,4 @@
-// The applications list: overview cards, filters and the table.
+// The applications list: search, filters and the table. (The overview numbers are on the dashboard.)
 // Filtering is done by the server; this page only sends the chosen filters as query parameters.
 
 import { useEffect, useState } from "react";
@@ -60,8 +60,6 @@ export default function ListPage({ meta, filters, setFilters, onRowsLoaded }) {
         </p>
       </div>
 
-      <OverviewCards overview={meta.overview} filters={filters} setFilters={setFilters} setSearch={setSearch} />
-
       <section className="card filters">
         <label className="search">
           <Icon name="search" size={18} />
@@ -77,7 +75,8 @@ export default function ListPage({ meta, filters, setFilters, onRowsLoaded }) {
           <Select label="Area" value={filters.area} onChange={(v) => setFilter("area", v)}
             options={meta.areas.map((area) => [area.id, `${area.name} (${area.id})`])} />
           <Select label="Rule checks" value={filters.rules} onChange={(v) => setFilter("rules", v)}
-            options={[["issues", "Any fail or unclear"], ["fail", "Any fail"], ["unclear", "Any unclear"], ["pass", "All pass"]]} />
+            options={[["issues", "Any fail or unclear"], ["fail", "Any fail"], ["unclear", "Any unclear"],
+              ["induction", "Needs induction"], ["pass", "All pass (induction too)"]]} />
           <Select label="Draft" value={filters.review} onChange={(v) => setFilter("review", v)}
             options={[["yes", "Says: read the original"], ["no", "No flag"]]} />
           <Select label="Decision" value={filters.decision} onChange={(v) => setFilter("decision", v)}
@@ -111,41 +110,6 @@ export default function ListPage({ meta, filters, setFilters, onRowsLoaded }) {
         )}
       </section>
     </>
-  );
-}
-
-// --- The four clickable numbers at the top ------------------------------------------
-
-function OverviewCards({ overview, filters, setFilters, setSearch }) {
-  const noFilters = Object.values(filters).every((value) => !value);
-  const cards = [
-    { key: "all", icon: "inbox", tone: "indigo", number: overview.current, label: "Current applications",
-      active: noFilters, apply: {} },
-    { key: "undecided", icon: "clock", tone: "sky", number: overview.undecided, label: "Not decided yet",
-      active: filters.decision === "undecided", apply: { decision: "undecided" } },
-    { key: "review", icon: "eye", tone: "amber", number: overview.needs_review, label: "Draft says: read the original",
-      active: filters.review === "yes", apply: { review: "yes" } },
-    { key: "decided", icon: "check", tone: "green", number: overview.decided, label: "Decided",
-      active: filters.decision === "decided", apply: { decision: "decided" } },
-  ];
-
-  const click = (card) => {
-    setSearch("");
-    // Clicking the active card again clears it; otherwise show just that card's filter.
-    setFilters(card.active ? EMPTY_FILTERS : { ...EMPTY_FILTERS, ...card.apply });
-  };
-
-  return (
-    <div className="overview">
-      {cards.map((card) => (
-        <button key={card.key} type="button" className={`card stat ${card.active ? "active" : ""}`}
-          onClick={() => click(card)} aria-pressed={card.active}>
-          <span className={`stat-icon tone-${card.tone}`}><Icon name={card.icon} size={20} /></span>
-          <span className="stat-number">{card.number}</span>
-          <span className="stat-label">{card.label}</span>
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -218,11 +182,17 @@ function RuleCell({ rules }) {
   return (
     <div className="rule-cell">
       <ResultBadge result={rules.overall} />
-      <span className="rule-counts" title="Not counting the induction check: no induction on record just means one needs booking">
+      <span className="rule-counts" title="Checks other than the induction, for the areas that can be booked">
         <span className="text-green" title={`${counts.pass} passed`}>{counts.pass}✓</span>
         <span className="text-red" title={`${counts.fail} failed`}>{counts.fail}✗</span>
         <span className="text-amber" title={`${counts.unclear} unclear`}>{counts.unclear}?</span>
       </span>
+      {/* Areas that don't exist or are closed: shown, but they don't decide the result. */}
+      {rules.unavailable_areas.length > 0 && rules.overall !== "fail" && (
+        <span className="muted small" title="This area can't be booked, so the result is for the other areas">
+          {rules.unavailable_areas.join(", ")} not offered
+        </span>
+      )}
     </div>
   );
 }
