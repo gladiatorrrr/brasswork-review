@@ -10,7 +10,6 @@ exactly as the pipeline wrote it, and kept apart from staff decisions.
 
 import json
 
-from brasswork.app.data import CHECKS_NOT_COUNTED_AS_ISSUES
 from brasswork.app.store import DECISIONS
 
 RULE_RESULTS = ("pass", "fail", "unclear")
@@ -27,26 +26,57 @@ TEXT_FIELDS = [("experience", "Experience"), ("project_idea", "Project idea")]
 def rule_summary(rule_rows):
     """Count pass / fail / unclear and pick one overall result for the list.
 
-    The induction check is left out: "fail" there only means no induction is on
-    record yet, which is normal for a new person (booking one is the point).
-    Overall: "fail" if any check failed, else "unclear" if any is unclear,
-    else "pass"; "none" if there are no checks at all.
+    Two kinds of "fail" are not held against the whole application:
+
+    - An area that can't be booked (unknown, or closed: its area_open check failed)
+      is listed in unavailable_areas and left out, so the application is judged on
+      the areas it can get. If NONE of its areas can be booked, that is a fail.
+    - An induction "fail" only means no valid induction is on record yet, which is
+      normal for a new person (booking one is the point). Those areas are listed in
+      needs_induction and the overall result says so, instead of "pass".
+
+    counts are for the checks other than the induction, in the areas that are judged.
+
+    Overall, first match wins: "fail" (a check failed), "unclear" (a check is unclear),
+    "needs_induction" (all else passes, an induction is missing), "pass" (everything
+    passes, inductions included), "none" (no checks at all).
     """
-    counts = {result: 0 for result in RULE_RESULTS}
+    by_area = {}
     for row in rule_rows:
-        if row["check"] in CHECKS_NOT_COUNTED_AS_ISSUES:
+        by_area.setdefault(row["area_id"], []).append(row)
+
+    unavailable = [area_id for area_id, rows in by_area.items()
+                   if any(r["check"] == "area_open" and r["result"] == "fail" for r in rows)]
+    nothing_bookable = bool(by_area) and len(unavailable) == len(by_area)
+
+    counts = {result: 0 for result in RULE_RESULTS}
+    needs_induction = []
+    for area_id, rows in by_area.items():
+        # Skip unavailable areas, unless no area is available: then their fails count.
+        if area_id in unavailable and not nothing_bookable:
             continue
-        if row["result"] in counts:
-            counts[row["result"]] += 1
+        for row in rows:
+            if row["check"] == "induction":
+                # Not in the counts (they show the other checks), except a record we can't read.
+                if row["result"] == "fail":
+                    needs_induction.append(area_id)
+                elif row["result"] == "unclear":
+                    counts["unclear"] += 1
+            elif row["result"] in counts:
+                counts[row["result"]] += 1
+
     if counts["fail"]:
         overall = "fail"
     elif counts["unclear"]:
         overall = "unclear"
+    elif needs_induction:
+        overall = "needs_induction"
     elif counts["pass"]:
         overall = "pass"
     else:
         overall = "none"
-    return {"overall": overall, "counts": counts}
+    return {"overall": overall, "counts": counts,
+            "needs_induction": needs_induction, "unavailable_areas": unavailable}
 
 
 def list_rows(data, decisions):
@@ -82,6 +112,8 @@ def matches(row, filters):
     rules = filters.get("rules", "")
     counts = row["rules"]["counts"]
     if rules == "pass" and row["rules"]["overall"] != "pass":
+        return False
+    if rules == "induction" and row["rules"]["overall"] != "needs_induction":
         return False
     if rules == "fail" and counts["fail"] == 0:
         return False
