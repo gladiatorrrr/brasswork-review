@@ -6,7 +6,7 @@ Take-home task for the CMTPL AI and Data Science Internship 2027.
 the makerspace rules (in plain Python, not with the model), drafts a short note for the
 reviewer with a language model, and gives staff a small web app where they make the decision.
 
-**Screen recording** of the review app in use (under 3 minutes): _LINK_TO_RECORDING_
+**Screen recording** of the review app in use (under 3 minutes): https://drive.google.com/file/d/1kq2Y0FkcuNhjTrHbA5diJS10c21Am6X4/view?usp=sharing
 
 ## Setup
 
